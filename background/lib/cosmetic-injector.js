@@ -35,7 +35,26 @@ const COSMETIC_CSS = [
 const SITE_CSS = [
     {
         test: /(^|\.)mail\.ru$/,
-        css: '[isfullscreen="true"], [id^="trg-b-"] { display: none !important; }'
+        css: [
+            '[isfullscreen="true"], [id^="trg-b-"] { display: none !important; }',
+            // Полноэкранная реклама mail.ru (VK Ads motion-ads). Её скрипт
+            // ad.mail.ru/static/motion_lib.js у нас заблокирован, поэтому
+            // обёртка не удаляется: удаление живёт в обработчике ad_closed,
+            // а его шлёт сама реклама. В итоге пустой div 100vw x 100vh
+            // с position: fixed и z-index: 1000 остаётся поверх страницы
+            // и перехватывает все клики. Прячем обёртку и её SSP-контейнер.
+            '.fullscreen-ad-wrapper, [id^="ssp-b-"] { display: none !important; }',
+            // Правый рекламный блок с кнопкой «Убрать рекламу». Классы
+            // у него — хеши CSS-модулей и меняются от сборки к сборке,
+            // а data-promo-id и колонка width: 240px стабильны. Правило
+            // применяется и к iframe: site CSS вставляется в подфреймы
+            // отдельным вызовом.
+            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"]) { display: none !important; }',
+            // Запасные правила для старой вёрстки со sc-*.
+            'div[style*="240px"]:has([class*="sc-mokbna"]) { display: none !important; }',
+            '[class*="sc-hvsfq5"]:has([class*="sc-mokbna"]) { display: none !important; }',
+            '[class*="sc-11jeste"]:has([class*="sc-mokbna"]) { display: none !important; }'
+        ].join("\n")
     },
     {
         test: /(^|\.)rutube\.ru$/,
@@ -80,37 +99,28 @@ function isForbiddenHost(url) {
  *
  * Особенности работы с фреймами (важно, не путать):
  *
- * 1. chrome.webNavigation.onCommitted срабатывает для КАЖДОГО фрейма
- *    (main_frame + все sub_frame). Это событие навигации, а не вставки.
- *    Проверка details.frameId !== 0 отбрасывает события от sub_frame,
- *    чтобы не выполнять одну и ту же логику N раз на одну страницу.
+ * 1. onCommitted срабатывает на каждый фрейм. Для main_frame вставляем
+ *    общий cosmetic.css и site CSS; для подфреймов mail.ru — только
+ *    site CSS: правая рекламная колонка может жить в iframe.
  *
- * 2. chrome.scripting.insertCSS с target: { tabId } БЕЗ frameIds
- *    вставляет CSS сразу во ВСЕ фреймы вкладки за один вызов.
- *    Это не «одна вставка на iframe» — это один вызов, покрывающий
- *    все фреймы. Поэтому дополнительно обрабатывать sub_frame-события
- *    не нужно: CSS в iframe всё равно попадёт.
+ * 2. insertCSS с target: { tabId } не гарантирует CSS во фрейме,
+ *    который загрузится позже. Поэтому на onCommitted подфрейма
+ *    вставляем site CSS отдельным вызовом с frameIds: [frameId].
  *
- * 3. Если когда-нибудь потребуется вставлять CSS ТОЛЬКО в main_frame —
- *    добавить frameIds: [0] в target. Сейчас этого нет намеренно:
- *    общий cosmetic.css должен работать и в iframe.
- *
- * 4. Content scripts (content/*.js) в iframe НЕ работают, потому что
- *    в manifest.json не указан all_frames: true. Это осознанное
- *    ограничение (см. README → «Известные ограничения»).
- *    Следствие: в iframe работает только общий CSS, а domain-specific
- *    селекторы, text-based hiding, observer и auto-skip — только
- *    в main_frame.
+ * 3. Content scripts (content/*.js) в iframe НЕ работают: в manifest.json
+ *    нет all_frames. Поэтому в iframe работает только CSS.
  *
  * @param {Object} details - объект события от chrome.webNavigation
  */
 export async function handleCommitted(details) {
-    // onCommitted срабатывает по разу на каждый фрейм. Нас интересует
-    // только main_frame — см. пункты 1 и 2 в комментарии выше.
-    if (details.frameId !== 0) return;
-
     // Chrome Web Store / extensions gallery — пропускаем.
     if (isForbiddenHost(details.url)) return;
+
+    // Подфреймы: site CSS нужен и там, если верхняя страница — mail.ru.
+    if (details.frameId !== 0) {
+        await injectMailRuFrameCss(details);
+        return;
+    }
 
     try {
         const enabled = await getEnabled();
@@ -133,5 +143,52 @@ export async function handleCommitted(details) {
         }
     } catch (e) {
         console.error(`[erst_dev_adblocker] insertCSS failed (tabId=${details.tabId}, url=${details.url}):`, e);
+    }
+}
+
+function isMailRuUrl(url) {
+    try {
+        return /(^|\.)mail\.ru$/.test(new URL(url).hostname);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Вставляет site CSS в подфрейм, если верхняя страница — mail.ru.
+ *
+ * iframe может быть кросс-доменным (рекламный виджет), но правила нужны
+ * именно на странице mail.ru, поэтому ориентируемся на URL main_frame.
+ *
+ * @param {Object} details - объект события chrome.webNavigation.onCommitted
+ */
+async function injectMailRuFrameCss(details) {
+    try {
+        const main = await chrome.webNavigation.getFrame({
+            tabId: details.tabId,
+            frameId: 0
+        });
+        if (!main || !isMailRuUrl(main.url)) return;
+
+        const enabled = await getEnabled();
+        if (!enabled) return;
+        if (await isWhitelisted(main.url)) return;
+
+        const css = siteCssFor(main.url);
+        if (!css) return;
+
+        await chrome.scripting.insertCSS({
+            target: {
+                tabId: details.tabId,
+                frameIds: [details.frameId]
+            },
+            css
+        });
+    } catch (e) {
+        console.error(
+            `[erst_dev_adblocker] subframe insertCSS failed ` +
+            `(tabId=${details.tabId}, frameId=${details.frameId}):`,
+            e
+        );
     }
 }

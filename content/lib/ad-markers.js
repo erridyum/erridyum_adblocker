@@ -120,6 +120,12 @@ const AD_CONTAINER_SELECTORS = [
     '[data-new-adtune="true"]',
     '[data-cv3dnq1w-click="imageGallery"]',
     '[data-cv3dnq1w-click="title"]',
+    // Карточка рекламы mail.ru (правый столбец). Классы со хешами
+    // styled-components, но стабильны в пределах сборки mail.ru.
+    // .sc-11jeste — сама карточка; .sc-1ymix5g — её внутренняя панель
+    // «Объявление скрыто», поэтому карточка должна идти в списке раньше:
+    // findAdContainer берёт ближайший предок по первому совпавшему селектору.
+    '.sc-11jeste',
     '.sc-1v5ykgi',
     '.sc-1ymix5g',
 ];

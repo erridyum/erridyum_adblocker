@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **На mail.ru карточки рекламы в правом столбце не скрывались.** Лейбл «Рекламное объявление» лежит во всплывающей панели, которая свернута до наведения: `isVisibleElement` отбрасывает её из-за нулевого `getBoundingClientRect`, и text-hiding до карточки не доходит. Корни карточек разные: у нативной VK Ads это `.sc-11jeste`, у прямого баннера — `.ZgJIPJl`, а после скрытия карточек рекламный SDK подставляет новый креатив с другими классами, и реклама появляется снова. Поэтому `SITE_CSS` скрывает весь правый рекламный столбец: `div[style*="240px"]:has([class*="sc-mokbna"])`; запасные правила — `[class*="sc-hvsfq5"]:has([class*="sc-mokbna"])` и `[class*="sc-11jeste"]:has([class*="sc-mokbna"])`. В `AD_CONTAINER_SELECTORS` — корень карточки `.sc-11jeste` перед её внутренней панелью `.sc-1ymix5g`.
+- **`cosmetic-injector.js`: в новой вёрстке mail.ru правый блок с кнопкой «Убрать рекламу» не скрывался.** У блока классы `lnGkpq*`/`Pq9s*` — хеши CSS-модулей, поэтому правила по `sc-*` его не находили. Добавлено правило `div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"])`, а `onCommitted` теперь вставляет site CSS и в подфреймы: колонка может жить в iframe, куда content script не попадает.
+- **`domain-cosmetic.js`: то же для main frame, если CSS почему-то не применился.** Content script ищет кнопку `[data-promo-id="right-column-noads"]`, поднимается до ближайшего контейнера с блоком шириной 240px и скрывает его; `MutationObserver` повторяет скрытие после перерисовки.
+- **`cosmetic-injector.js`: на mail.ru пустой полноэкранный контейнер перехватывал клики.** Реклама `fullscreen-ad-wrapper` (VK Ads, motion-ads) удаляется только по событию `ad_closed`, которое шлёт сама реклама. Скрипт `ad.mail.ru/static/motion_lib.js` заблокирован, событие не приходит, и оверлей `100vw × 100vh` с `position: fixed; z-index: 1000` остаётся поверх страницы. В `SITE_CSS` для mail.ru добавлено скрытие `.fullscreen-ad-wrapper` и `[id^="ssp-b-"]`.
+
 ## [1.2.1] — 2026-11-25
 
 ### Fixed

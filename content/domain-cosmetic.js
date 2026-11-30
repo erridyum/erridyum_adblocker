@@ -5,6 +5,17 @@
     const { enabled = true } = await chrome.storage.local.get("enabled");
     if (!enabled) return;
 
+    let mailRuSideAdsBlock = null;
+
+    // Новая вёрстка mail.ru перерисовывает правую колонку вместе с кнопкой
+    // «Убрать рекламу». Классы — хеши CSS-модулей, поэтому ищем блок по
+    // семантическому атрибуту. Запускаем до refreshSelectors: если запрос
+    // селекторов зависнет, скрытие колонки всё равно начнётся.
+    if (/(^|\.)mail\.ru$/.test(location.hostname)) {
+        hideMailRuSideAds();
+        watchMailRuSideAds();
+    }
+
     await refreshSelectors(window.location.href);
     watchUrlChanges();
     startAutoSkip();
@@ -14,5 +25,72 @@
         document.addEventListener("DOMContentLoaded", startObserver, { once: true });
     } else {
         startObserver();
+    }
+
+    /**
+     * Скрывает правый рекламный блок mail.ru целиком.
+     *
+     * Кнопка «Убрать рекламу» лежит внутри того же контейнера, что и
+     * колонка шириной 240px. Поднимаемся от кнопки до ближайшего предка,
+     * внутри которого есть блок 240px, и прячем его. Если такого блока
+     * нет, отступаем на четыре уровня вверх — как в текущей вёрстке.
+     *
+     * @returns {boolean} true, если блок найден и скрыт
+     */
+    function hideMailRuSideAds() {
+        if (mailRuSideAdsBlock && mailRuSideAdsBlock.isConnected &&
+            mailRuSideAdsBlock.style.display === "none") {
+            return true;
+        }
+        mailRuSideAdsBlock = null;
+
+        const button = document.querySelector(
+            '[data-promo-id="right-column-noads"]'
+        );
+        if (!button) return false;
+
+        let block = button.parentElement;
+        while (block && block !== document.body) {
+            if (block.querySelector('[style*="240px"]')) break;
+            block = block.parentElement;
+        }
+
+        if (!block || block === document.body) {
+            block = button;
+            for (let i = 0; i < 4 && block; i++) {
+                block = block.parentElement;
+            }
+        }
+
+        if (!block || block === document.body ||
+            block === document.documentElement) {
+            return false;
+        }
+
+        block.style.setProperty("display", "none", "important");
+        mailRuSideAdsBlock = block;
+        return true;
+    }
+
+    /**
+     * Следит за перерисовкой колонки и повторно скрывает её.
+     * rAF-задержка не даёт наблюдателю срабатывать на каждую мутацию.
+     */
+    function watchMailRuSideAds() {
+        let scheduled = false;
+
+        const observer = new MutationObserver(() => {
+            if (scheduled) return;
+            scheduled = true;
+            requestAnimationFrame(() => {
+                scheduled = false;
+                hideMailRuSideAds();
+            });
+        });
+
+        observer.observe(document.documentElement || document, {
+            childList: true,
+            subtree: true
+        });
     }
 })();
