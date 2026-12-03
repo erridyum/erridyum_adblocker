@@ -41,7 +41,7 @@ import {
 export function registerMessageHandler() {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!msg || !isValidMessageType(msg.type)) {
-            console.warn("[erst_dev_adblocker] unknown message:", msg);
+            console.warn("[erridyum_adblocker] unknown message:", msg);
             return;
         }
 
@@ -76,7 +76,7 @@ export function registerMessageHandler() {
                         sendResponse(null);
                 }
             } catch (e) {
-                console.error("[erst_dev_adblocker] message handler failed:", e);
+                console.error("[erridyum_adblocker] message handler failed:", e);
                 sendResponse(null);
             }
         })();

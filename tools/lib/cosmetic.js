@@ -167,7 +167,7 @@ export function cosmeticRulesToCss(rules) {
 
     // Вычитаем исключения из domainMap: что запрещено на домене — убираем.
     // Общий CSS (cosmetic.css) не трогаем: он глобальный, переопределение
-    // делается через отдельный <style id="erst-domain-exclude"> в content script.
+    // делается через отдельный <style id="erridyum-domain-exclude"> в content script.
     let removedFromMap = 0;
     for (const domain of Object.keys(domainMap)) {
         if (!domainExclude[domain]) continue;

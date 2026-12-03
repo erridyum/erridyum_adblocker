@@ -1,18 +1,44 @@
 # Changelog
 
-Все значимые изменения проекта erst_dev_adblocker.
+Все значимые изменения проекта erridyum_adblocker.
 
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/).
 Версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
 ## [Unreleased]
 
+### Added
+
+- **ESLint.** `eslint.config.js` (flat config, ESLint 10) и `npm run lint`. Правила: `no-undef`, `no-unused-vars`, `eqeqeq`, `no-var`, `prefer-const`. Content-скрипты — классические скрипты в общем контексте, поэтому чужие имена объявлены `globals` по файлам, а свои помечены `/* exported */`. По результатам первого прогона: `let marker` → `const` в `ad-markers.js`, точечное отключение `no-control-regex` для проверки ASCII в `tools/lib/utils.js`.
+- **Проверка типов по JSDoc.** TypeScript 7 в devDependencies, `checkJs` включён: `jsconfig.json` для рантайма (background, content, popup, shared) и `tsconfig.tools.json` для `tools/` и генератора описаний, `types/content.d.ts` — дополнения типов. Команды `npm run typecheck` и `npm run check`. Первый прогон дал 24 ошибки в проекте: расставлены касты `HTMLElement` в `domain-cosmetic.js`, `auto-skip.js`, `observer.js`; типизированные геттеры `getInput`/`getButton`/`getImage` в `popup.js`; `NodeListOf<HTMLElement>` в `shared/i18n.js`. Сборка не появилась: файлы остаются `.js`, `tsc --noEmit` только проверяет.
+- **Кнопка «Оставить отзыв» в popup.** Открывает страницу отзывов расширения в Chrome Web Store (`/reviews`) в новой вкладке через `chrome.tabs.create`. Новая строка `leaveReview` добавлена во все 44 словаря popup — теперь по 24 ключа на язык; план `PLAN.md` обновлён, пункт снят.
+
+### Changed
+
+- **План и документация.** TypeScript и Prettier убраны из плана: типы проверяются по JSDoc без сборки. `README.MD`, `CONTEXT.md`, `PROMPT.md` описывают `npm run lint`, `npm run typecheck` и `npm run check`. План вынесен из `CONTEXT.md` в `PLAN.md` и сгруппирован: функциональность, платформа, конвертер. В функциональность добавлен пикер блокировки выбранного элемента.
+
+## [1.2.2] — 2026-12-02
+
 ### Fixed
 
-- **На mail.ru карточки рекламы в правом столбце не скрывались.** Лейбл «Рекламное объявление» лежит во всплывающей панели, которая свернута до наведения: `isVisibleElement` отбрасывает её из-за нулевого `getBoundingClientRect`, и text-hiding до карточки не доходит. Корни карточек разные: у нативной VK Ads это `.sc-11jeste`, у прямого баннера — `.ZgJIPJl`, а после скрытия карточек рекламный SDK подставляет новый креатив с другими классами, и реклама появляется снова. Поэтому `SITE_CSS` скрывает весь правый рекламный столбец: `div[style*="240px"]:has([class*="sc-mokbna"])`; запасные правила — `[class*="sc-hvsfq5"]:has([class*="sc-mokbna"])` и `[class*="sc-11jeste"]:has([class*="sc-mokbna"])`. В `AD_CONTAINER_SELECTORS` — корень карточки `.sc-11jeste` перед её внутренней панелью `.sc-1ymix5g`.
-- **`cosmetic-injector.js`: в новой вёрстке mail.ru правый блок с кнопкой «Убрать рекламу» не скрывался.** У блока классы `lnGkpq*`/`Pq9s*` — хеши CSS-модулей, поэтому правила по `sc-*` его не находили. Добавлено правило `div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"])`, а `onCommitted` теперь вставляет site CSS и в подфреймы: колонка может жить в iframe, куда content script не попадает.
-- **`domain-cosmetic.js`: то же для main frame, если CSS почему-то не применился.** Content script ищет кнопку `[data-promo-id="right-column-noads"]`, поднимается до ближайшего контейнера с блоком шириной 240px и скрывает его; `MutationObserver` повторяет скрытие после перерисовки.
+- **На mail.ru правая рекламная колонка не скрывалась.** Блок с кнопкой «Убрать рекламу» размечен классами `lnGkpq*`/`Pq9s*` — хешами CSS-модулей, поэтому прежние правила по `sc-*` его не находили. В `SITE_CSS` добавлено правило `div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"])`, а `onCommitted` теперь вставляет site CSS и в подфреймы: колонка может жить в iframe, куда content script не попадает.
+- **`domain-cosmetic.js`: запасной путь для main frame.** Content script ищет кнопку `[data-promo-id="right-column-noads"]`, поднимается до ближайшего контейнера с блоком шириной 240px и ставит ему инлайн `display: none !important`; `MutationObserver` повторяет скрытие после перерисовки колонки.
 - **`cosmetic-injector.js`: на mail.ru пустой полноэкранный контейнер перехватывал клики.** Реклама `fullscreen-ad-wrapper` (VK Ads, motion-ads) удаляется только по событию `ad_closed`, которое шлёт сама реклама. Скрипт `ad.mail.ru/static/motion_lib.js` заблокирован, событие не приходит, и оверлей `100vw × 100vh` с `position: fixed; z-index: 1000` остаётся поверх страницы. В `SITE_CSS` для mail.ru добавлено скрытие `.fullscreen-ad-wrapper` и `[id^="ssp-b-"]`.
+
+### Changed
+
+- **Переименование проекта: `erst_dev` → `erridyum`.** Отображаемое имя в Chrome и CWS — `erridyum AdBlocker` (`__MSG_appName__` и `default_title`), техническое — `erridyum_adblocker` (`package.json`, `package-lock.json`, ZIP); префикс логов — `[erridyum_adblocker]`, id стилей и оверлея — `erridyum-domain-cosmetic`, `erridyum-domain-exclude`, `erridyum-yt-ad-overlay`, флаг — `__erridyumUrlWatcherInstalled`. Почта обратной связи — `erridyum@mail.ru`; репозиторий, GitHub Pages и origin — `github.com/erridyum/erridyum_adblocker`, `erridyum.github.io/erridyum_adblocker_privacy/`. Обновлены 45 `_locales`, 44 текста для CWS, `README.MD`, `PRIVACY.md`, `CONTEXT.md`, `PROMPT.md`, `CHROMEWEBSTORE.md`, проекты IDEA.
+- **`social-preview.png` и `banner.png`.** Текст заменён на `erridyum`: заголовок и ссылка на превью, подпись на баннере; с превью убрана оранжевая полоса сверху.
+- **`inject-css.js`: один `applyStyleSheet()` вместо `applySelectors()` и `applyExclude()`.** Две одинаковые функции заменены одной с параметром-объявлением.
+- **`auto-skip.js`: `speedUpAdVideo()` вместо двух копий блока.** Ускорение, mute и запоминание состояния ролика были продублированы в `handleYoutubeAdStart` и `periodicCheck`.
+- **Документация: убраны дубли и устаревшее.** `README.MD` — убран повторяющий блок «Документация», число статических правил приведено к 28 040 (27 000 + 1 034 allow + 6 ручных); `CONTEXT.md` — история версий сжата до списка со ссылкой на `CHANGELOG.md`; `PROMPT.md` — актуальное описание фреймов и счётчиков.
+
+### Removed
+
+- **Устаревшие правила mail.ru по классам `sc-*`.** Вёрстка перешла на CSS-модули: `div[style*="240px"]:has([class*="sc-mokbna"])`, `[class*="sc-hvsfq5"]:has([class*="sc-mokbna"])` и `[class*="sc-11jeste"]:has([class*="sc-mokbna"])` убраны из `SITE_CSS`, `.sc-11jeste` / `.sc-1v5ykgi` / `.sc-1ymix5g` — из `AD_CONTAINER_SELECTORS`.
+- **Дубли CSS-правил в `cosmetic-manual.css`.** `div.fox-tail` перекрывался `div[class*="fox-tail"]`, `[class*="dzen-desktop--auto-slide-ad"]` — `[class*="auto-slide-ad"]`, `[id^="advRsyaReact_rsya-guarantee"]` — `[id^="advRsyaReact_"]`.
+- **Дубли селекторов плеера в `ad-markers.js`.** `[class='video-player']` и `[data-testid='video-player']` уже покрыты `[class*='video-player']` и `[data-testid*='video-player']`.
+- **`youtu.be` из `YT_HOSTS` в `auto-skip.js`.** На коротких ссылках нет ни плеера, ни `ad-showing` — проверка была пустой.
 
 ## [1.2.1] — 2026-11-25
 
@@ -30,12 +56,12 @@
 
 ### Changed
 
-- **Имя расширения: `erst_dev_adblocker` → `erst_dev AdBlocker`.** Отображаемое имя в Chrome и CWS теперь с пробелом и заглавными: источник — `APP_NAME` в `tools/build-locales.js`, оттуда 45 `_locales`. Обновлены `manifest.json` → `action.default_title`, `<title>` и `<h1>` попапа, 44 текста в `store-descriptions/`, шаблоны письма обратной связи на 44 языках, `PRIVACY.md`, `CHROMEWEBSTORE.md`, `PROMPT.md`. Технические имена не менялись: репозиторий, `package.json`, ZIP, префикс логов `[erst_dev_adblocker]`, URL политики.
+- **Имя расширения: `erridyum_adblocker` → `erridyum AdBlocker`.** Отображаемое имя в Chrome и CWS теперь с пробелом и заглавными: источник — `APP_NAME` в `tools/build-locales.js`, оттуда 45 `_locales`. Обновлены `manifest.json` → `action.default_title`, `<title>` и `<h1>` попапа, 44 текста в `store-descriptions/`, шаблоны письма обратной связи на 44 языках, `PRIVACY.md`, `CHROMEWEBSTORE.md`, `PROMPT.md`. Технические имена не менялись: репозиторий, `package.json`, ZIP, префикс логов `[erridyum_adblocker]`, URL политики.
 - **Короткие описания RU и EN в `_locales`: «Chromium» → «Chrome».** В описаниях появилось слово, по которому ищут в CWS; остальные 42 языка пока говорят «Chromium».
 - **`PRIVACY.md` и публичная страница политики.** Дата — 25 ноября 2026; добавлен абзац о кнопке обратной связи (в письмо подставляются адрес страницы и версия, отправляет пользователь); две копии текста синхронизированы — язык интерфейса, аналитика, словари и флаги, `lists/*.txt`.
 - **`README.MD`: первый экран под установку из стора.** Баннер, строка «Установить: Chrome Web Store», блок «Коротко» с цифрами, ссылки на политику, changelog, лицензии фильтров и ограничения. Репозиторий стал публичным, поэтому блок «Лицензия» больше не называет проект приватным.
 - **`popup`: ссылка на GitHub.** Третья ссылка в блоке обратной связи, открывается в новой вкладке через `chrome.tabs.create`. Адрес аккаунта разработчика CWS убран из публичных `CONTEXT.md` и `CHROMEWEBSTORE.md`.
-- **`store-descriptions`: ссылка на GitHub в 44 текстах.** Генератор добавляет язык-нейтральные строки `GitHub: https://github.com/erstdev/erst_dev_adblocker` и `Email: erst_dev@mail.ru`; переводить их не нужно.
+- **`store-descriptions`: ссылка на GitHub в 44 текстах.** Генератор добавляет язык-нейтральные строки `GitHub: https://github.com/erridyum/erridyum_adblocker` и `Email: erridyum@mail.ru`; переводить их не нужно.
 - **`popup`: кнопка «Назад» и ссылка на Issues.** «Назад» больше не серая плашка, а текстовая ссылка в стиле `.feedback-link` (серый → зелёный при наведении). В блок обратной связи добавлена `Issues` — открывается в новой вкладке через общий `openExternal()`.
 - **Лицензия MIT.** Добавлен `LICENSE`, в `package.json` `"license": "MIT"`. Сгенерированные правила остаются под лицензиями источников (EasyList, AdGuard), это записано в `THIRD-PARTY-NOTICES.md`.
 - **`PRIVACY.md`: открытый код и область действия.** Раздел «Открытый код» — MIT, ссылка на репозиторий и проверяемость утверждений политики. Раздел «Область действия» — политика покрывает только официальную сборку из Chrome Web Store, сторонние форки под неё не подпадают. Публичная страница синхронизирована.
@@ -128,7 +154,7 @@
 - **Dzen: рекламные карточки в ленте не скрывались.** Классы Dzen обфусцированы и меняются при каждом билде. Добавлены стабильные якоря в `AD_CONTAINER_SELECTORS`: `[data-new-adtune="true"]`, `[data-cv3dnq1w-click="imageGallery"]`, `[data-cv3dnq1w-click="title"]`.
 - **Mail.ru: нативная реклама с лейблом «реклам» + «а» ловилась не всегда.** В `AD_TEXT_MARKERS` добавлен маркер `реклам` (без окончания). Покрывает случай, когда `реклама` разбита на несколько `<div>`.
 - **`exceptions.js`: regexp-исключения отсеиваются до парсинга.** Правило `@@/regexp/$mods` больше не проходит в DNR как literal. Раньше `lastIndexOf("$")` мог найти `$` внутри самого регэкспа (например, `/foo$/`) и ошибочно принять его за модификаторы.
-- **`spa.js`: защита от повторной установки watcher'а.** Флаг `__erstUrlWatcherInstalled` не даёт дважды обернуть `history.pushState` / `replaceState`, если content script будет инжектирован повторно.
+- **`spa.js`: защита от повторной установки watcher'а.** Флаг `__erridyumUrlWatcherInstalled` не даёт дважды обернуть `history.pushState` / `replaceState`, если content script будет инжектирован повторно.
 
 ### Changed
 

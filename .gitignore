@@ -22,7 +22,7 @@ content/cosmetic.css
 dist/
 *.zip
 
-erst_dev_adblocker-*.zip
+erridyum_adblocker-*.zip
 
 # Внутренние документы: нужны локально, для публичного репозитория не годятся
 PROMPT.md

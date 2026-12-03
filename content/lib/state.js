@@ -9,6 +9,8 @@
    - currentUrl       — URL, для которого актуальны селекторы
    ============================================================ */
 
+/* exported state */
+
 const state = {
     currentSelectors: [],
     currentUrl: "",

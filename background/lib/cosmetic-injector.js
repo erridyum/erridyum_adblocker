@@ -26,6 +26,8 @@ const COSMETIC_CSS = [
     "content/cosmetic-manual.css"
 ];
 
+const MAIL_RU_HOST_RE = /(^|\.)mail\.ru$/;
+
 // Косметика, привязанная к конкретным сайтам.
 //
 // Эти селекторы нельзя держать в cosmetic-manual.css: файл вставляется
@@ -34,7 +36,7 @@ const COSMETIC_CSS = [
 // и вставляем отдельным insertCSS (target без frameIds — все фреймы).
 const SITE_CSS = [
     {
-        test: /(^|\.)mail\.ru$/,
+        test: MAIL_RU_HOST_RE,
         css: [
             '[isfullscreen="true"], [id^="trg-b-"] { display: none !important; }',
             // Полноэкранная реклама mail.ru (VK Ads motion-ads). Её скрипт
@@ -49,11 +51,7 @@ const SITE_CSS = [
             // а data-promo-id и колонка width: 240px стабильны. Правило
             // применяется и к iframe: site CSS вставляется в подфреймы
             // отдельным вызовом.
-            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"]) { display: none !important; }',
-            // Запасные правила для старой вёрстки со sc-*.
-            'div[style*="240px"]:has([class*="sc-mokbna"]) { display: none !important; }',
-            '[class*="sc-hvsfq5"]:has([class*="sc-mokbna"]) { display: none !important; }',
-            '[class*="sc-11jeste"]:has([class*="sc-mokbna"]) { display: none !important; }'
+            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"]) { display: none !important; }'
         ].join("\n")
     },
     {
@@ -118,7 +116,7 @@ export async function handleCommitted(details) {
 
     // Подфреймы: site CSS нужен и там, если верхняя страница — mail.ru.
     if (details.frameId !== 0) {
-        await injectMailRuFrameCss(details);
+        await injectSubframeSiteCss(details);
         return;
     }
 
@@ -142,13 +140,13 @@ export async function handleCommitted(details) {
             });
         }
     } catch (e) {
-        console.error(`[erst_dev_adblocker] insertCSS failed (tabId=${details.tabId}, url=${details.url}):`, e);
+        console.error(`[erridyum_adblocker] insertCSS failed (tabId=${details.tabId}, url=${details.url}):`, e);
     }
 }
 
 function isMailRuUrl(url) {
     try {
-        return /(^|\.)mail\.ru$/.test(new URL(url).hostname);
+        return MAIL_RU_HOST_RE.test(new URL(url).hostname);
     } catch {
         return false;
     }
@@ -162,7 +160,7 @@ function isMailRuUrl(url) {
  *
  * @param {Object} details - объект события chrome.webNavigation.onCommitted
  */
-async function injectMailRuFrameCss(details) {
+async function injectSubframeSiteCss(details) {
     try {
         const main = await chrome.webNavigation.getFrame({
             tabId: details.tabId,
@@ -186,7 +184,7 @@ async function injectMailRuFrameCss(details) {
         });
     } catch (e) {
         console.error(
-            `[erst_dev_adblocker] subframe insertCSS failed ` +
+            `[erridyum_adblocker] subframe insertCSS failed ` +
             `(tabId=${details.tabId}, frameId=${details.frameId}):`,
             e
         );

@@ -28,13 +28,13 @@ import { syncDnrState } from "../shared/storage.js";
 import { handleCommitted } from "./lib/cosmetic-injector.js";
 import { registerMessageHandler } from "./lib/message-handler.js";
 
-console.log("[erst_dev_adblocker] service worker started");
+console.log("[erridyum_adblocker] service worker started");
 
 // ------------------------------------------------------------
 // 1. Инициализация DNR при старте
 // ------------------------------------------------------------
 syncDnrState().catch((e) => {
-    console.error("[erst_dev_adblocker] syncDnrState failed:", e);
+    console.error("[erridyum_adblocker] syncDnrState failed:", e);
 });
 
 // ------------------------------------------------------------
@@ -44,7 +44,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.enabled || changes.whitelist) {
         syncDnrState().catch((e) => {
-            console.error("[erst_dev_adblocker] syncDnrState (onChanged) failed:", e);
+            console.error("[erridyum_adblocker] syncDnrState (onChanged) failed:", e);
         });
     }
 });

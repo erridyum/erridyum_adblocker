@@ -44,11 +44,12 @@
         }
         mailRuSideAdsBlock = null;
 
-        const button = document.querySelector(
+        const button = /** @type {HTMLElement|null} */ (document.querySelector(
             '[data-promo-id="right-column-noads"]'
-        );
+        ));
         if (!button) return false;
 
+        /** @type {HTMLElement|null} */
         let block = button.parentElement;
         while (block && block !== document.body) {
             if (block.querySelector('[style*="240px"]')) break;

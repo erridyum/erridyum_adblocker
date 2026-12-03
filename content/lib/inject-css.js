@@ -6,15 +6,14 @@
    - отправляет SW сообщение cs→sw:getDomainSelectors
      с текущим URL
    - получает массив CSS-селекторов
-   - вставляет <style id="erst-domain-cosmetic"> в <head>
+   - вставляет <style id="erridyum-domain-cosmetic"> в <head>
    - отправляет SW сообщение cs→sw:getDomainExclude
    - получает массив исключений (#@#)
-   - вставляет <style id="erst-domain-exclude"> с display: revert
+   - вставляет <style id="erridyum-domain-exclude"> с display: revert
      (перекрывает скрытие из первого стиля и из общего cosmetic.css)
 
    Экспортирует в глобальный контекст:
    - fetchSelectors(url)     — запрос селекторов у SW
-   - applySelectors(list)    — вставка <style>
    - refreshSelectors(url)   — fetch + apply + сохранить в state
 
    Зависимости (из других content-файлов):
@@ -26,8 +25,8 @@
    доступны другим файлам из manifest.json.
    ============================================================ */
 
-const STYLE_ID = "erst-domain-cosmetic";
-const EXCLUDE_STYLE_ID = "erst-domain-exclude";
+const STYLE_ID = "erridyum-domain-cosmetic";
+const EXCLUDE_STYLE_ID = "erridyum-domain-exclude";
 
 // ⚠️ Типы сообщений дублируют shared/messages.js → MSG.CS_GET_DOMAIN_SELECTORS
 // и MSG.CS_GET_DOMAIN_EXCLUDE. Content scripts не поддерживают ESM,
@@ -50,7 +49,7 @@ async function fetchSelectors(url) {
         if (!response || !Array.isArray(response.selectors)) return null;
         return response.selectors;
     } catch (e) {
-        console.error("[erst_dev_adblocker] fetchSelectors failed:", e);
+        console.error("[erridyum_adblocker] fetchSelectors failed:", e);
         return null;
     }
 }
@@ -70,54 +69,30 @@ async function fetchExclude(url) {
         if (!response || !Array.isArray(response.exclude)) return null;
         return response.exclude;
     } catch (e) {
-        console.error("[erst_dev_adblocker] fetchExclude failed:", e);
+        console.error("[erridyum_adblocker] fetchExclude failed:", e);
         return null;
     }
 }
 
 /**
- * Вставляет или обновляет <style> с селекторами.
- * Удаляет предыдущий <style> с тем же id.
+ * Вставляет или обновляет <style> с правилами.
+ * Предыдущий <style> с тем же id удаляется.
  *
- * @param {string[]} selectors
+ * @param {string} id - id элемента style
+ * @param {string[]} selectors - селекторы
+ * @param {string} declaration - объявление внутри правила
  */
-function applySelectors(selectors) {
-    const existing = document.getElementById(STYLE_ID);
+function applyStyleSheet(id, selectors, declaration) {
+    const existing = document.getElementById(id);
     if (existing) existing.remove();
 
     if (!selectors || selectors.length === 0) return;
 
-    const css = selectors
-        .map((sel) => `${sel} { display: none !important; }`)
-        .join("\n");
-
     const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = css;
-
-    const target = document.head || document.documentElement;
-    if (target) target.appendChild(style);
-}
-
-/**
- * Вставляет или обновляет <style> с исключениями.
- * Исключения перекрывают скрытие (display: revert !important).
- *
- * @param {string[]} exclude
- */
-function applyExclude(exclude) {
-    const existing = document.getElementById(EXCLUDE_STYLE_ID);
-    if (existing) existing.remove();
-
-    if (!exclude || exclude.length === 0) return;
-
-    const css = exclude
-        .map((sel) => `${sel} { display: revert !important; }`)
+    style.id = id;
+    style.textContent = selectors
+        .map((sel) => `${sel} { ${declaration} }`)
         .join("\n");
-
-    const style = document.createElement("style");
-    style.id = EXCLUDE_STYLE_ID;
-    style.textContent = css;
 
     const target = document.head || document.documentElement;
     if (target) target.appendChild(style);
@@ -152,7 +127,7 @@ async function refreshSelectors(url) {
     ]);
 
     if (selectors === null || exclude === null) {
-        console.warn("[erst_dev_adblocker] selector request failed, retry in 1s:", url);
+        console.warn("[erridyum_adblocker] selector request failed, retry in 1s:", url);
         scheduleRefreshRetry();
         return;
     }
@@ -166,10 +141,10 @@ async function refreshSelectors(url) {
 
     state.currentUrl = url;
     state.currentSelectors = selectors;
-    applySelectors(selectors);
-    applyExclude(exclude);
+    applyStyleSheet(STYLE_ID, selectors, "display: none !important;");
+    applyStyleSheet(EXCLUDE_STYLE_ID, exclude, "display: revert !important;");
 
     if (selectors.length > 0) {
-        console.log(`[erst_dev_adblocker] refreshed for ${url}: ${selectors.length} selectors, ${exclude.length} excluded`);
+        console.log(`[erridyum_adblocker] refreshed for ${url}: ${selectors.length} selectors, ${exclude.length} excluded`);
     }
 }

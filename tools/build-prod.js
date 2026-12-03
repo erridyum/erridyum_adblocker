@@ -8,7 +8,7 @@
    4. Упаковывает dist/ в ZIP-архив в корне проекта.
 
    Запуск: npm run build
-   Результат: dist/ (распакованная сборка) + erst_dev_adblocker-<version>.zip
+   Результат: dist/ (распакованная сборка) + erridyum_adblocker-<version>.zip
    ============================================================ */
 
 import fs from "node:fs";
@@ -248,7 +248,7 @@ function addFolderToZip(folderPath, zipFolder) {
 }
 
 async function packZip(version) {
-    const zipName = `erst_dev_adblocker-${version}.zip`;
+    const zipName = `erridyum_adblocker-${version}.zip`;
     const zipPath = path.join(ROOT, zipName);
 
     console.log(`[build] packing ${zipName}`);
@@ -276,7 +276,7 @@ async function main() {
     checkRequiredFiles();
 
     const manifest = readManifest();
-    console.log(`[build] building erst_dev_adblocker v${manifest.version}`);
+    console.log(`[build] building erridyum_adblocker v${manifest.version}`);
 
     checkVersions(manifest.version);
     checkArtifacts();

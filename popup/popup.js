@@ -11,13 +11,16 @@ import {
 } from "../shared/i18n.js";
 
 // Адрес для обратной связи
-const FEEDBACK_EMAIL = "erst_dev@mail.ru";
+const FEEDBACK_EMAIL = "erridyum@mail.ru";
 
 // Публичный репозиторий проекта: открывается из попапа.
-const GITHUB_URL = "https://github.com/erstdev/erst_dev_adblocker";
+const GITHUB_URL = "https://github.com/erridyum/erridyum_adblocker";
 
 // Новое issue в публичном репозитории.
-const ISSUES_URL = "https://github.com/erstdev/erst_dev_adblocker/issues/new";
+const ISSUES_URL = "https://github.com/erridyum/erridyum_adblocker/issues/new";
+
+// Страница отзывов расширения в Chrome Web Store.
+const REVIEW_URL = "https://chromewebstore.google.com/detail/erridyum-adblocker/lifalalbdjhnbpidiebnmjdcmpoalojm/reviews";
 
 // Хэш-роуты popup: главный экран и настройки.
 const ROUTE_MAIN = "#/";
@@ -25,6 +28,15 @@ const ROUTE_SETTINGS = "#/settings";
 
 // Алиас для getElementById
 const getElementById = (id) => document.getElementById(id);
+
+/** @param {string} id @returns {HTMLInputElement} */
+const getInput = (id) => /** @type {HTMLInputElement} */ (getElementById(id));
+
+/** @param {string} id @returns {HTMLButtonElement} */
+const getButton = (id) => /** @type {HTMLButtonElement} */ (getElementById(id));
+
+/** @param {string} id @returns {HTMLImageElement} */
+const getImage = (id) => /** @type {HTMLImageElement} */ (getElementById(id));
 
 let currentDomain = null;
 let currentUrl = null;
@@ -56,7 +68,7 @@ async function loadState() {
         currentUrl = url;
         currentWhitelist = Array.isArray(state.whitelist) ? state.whitelist : [];
 
-        getElementById("enabled-toggle").checked = state.enabled;
+        getInput("enabled-toggle").checked = state.enabled;
         updateToggleLabel(state.enabled);
 
         renderWhitelist(currentWhitelist);
@@ -111,7 +123,7 @@ function renderWhitelist(list) {
 }
 
 function updateAddButton(whitelist) {
-    const btn = getElementById("add-current");
+    const btn = getButton("add-current");
 
     if (!currentDomain) {
         btn.disabled = true;
@@ -153,7 +165,7 @@ async function reloadActiveTab() {
 // ------------------------------------------------------------
 
 async function toggleEnabled() {
-    const toggle = getElementById("enabled-toggle");
+    const toggle = getInput("enabled-toggle");
     const checked = toggle.checked;
 
     try {
@@ -238,7 +250,7 @@ function languageMeta(code) {
 
 function renderLanguageTrigger(language) {
     const meta = languageMeta(language);
-    const flag = getElementById("language-trigger-flag");
+    const flag = getImage("language-trigger-flag");
     flag.src = `flags/${meta.flag}.svg`;
     flag.alt = "";
     getElementById("language-trigger-label").textContent = meta.label;
@@ -330,7 +342,7 @@ function openLanguagePanel() {
     if (!panel.hidden) return;
 
     languageQuery = "";
-    getElementById("language-search").value = "";
+    getInput("language-search").value = "";
     activeLanguageIndex = Math.max(
         0,
         LANGUAGE_META.findIndex((meta) => meta.code === getCurrentLanguage())
@@ -407,7 +419,7 @@ async function selectLanguage(language) {
 function applyLanguage(language) {
     setCurrentLanguage(language);
     applyI18n();
-    updateToggleLabel(getElementById("enabled-toggle").checked);
+    updateToggleLabel(getInput("enabled-toggle").checked);
     renderWhitelist(currentWhitelist);
     updateAddButton(currentWhitelist);
     renderLanguageTrigger(language);
@@ -437,7 +449,7 @@ function setupLanguageSelect() {
 
     document.addEventListener("click", (event) => {
         if (getElementById("language-panel").hidden) return;
-        if (!getElementById("language-select").contains(event.target)) {
+        if (!getElementById("language-select").contains(/** @type {Node} */ (event.target))) {
             closeLanguagePanel();
         }
     });
@@ -521,14 +533,15 @@ async function copyEmail(e) {
 
 setupRouter();
 
-getElementById("enabled-toggle").addEventListener("change", toggleEnabled);
-getElementById("add-current").addEventListener("click", addCurrent);
+getInput("enabled-toggle").addEventListener("change", toggleEnabled);
+getButton("add-current").addEventListener("click", addCurrent);
 getElementById("reload-page").addEventListener("click", reloadActiveTab);
 getElementById("feedback-bug").addEventListener("click", (e) => {
     e.preventDefault();
     openBugReport();
 });
 getElementById("feedback-copy").addEventListener("click", copyEmail);
+getElementById("feedback-review").addEventListener("click", (e) => openExternal(e, REVIEW_URL));
 getElementById("feedback-github").addEventListener("click", (e) => openExternal(e, GITHUB_URL));
 getElementById("feedback-issues").addEventListener("click", (e) => openExternal(e, ISSUES_URL));
 

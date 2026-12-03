@@ -14,7 +14,7 @@ const DESCRIPTIONS = { ...east, ...central, ...west };
 
 function buildText(item) {
     const lines = [
-        `erst_dev AdBlocker — ${item.intro}`,
+        `erridyum AdBlocker — ${item.intro}`,
         "",
         ...item.features.map((feature) => `• ${feature}`),
         "",
@@ -22,8 +22,8 @@ function buildText(item) {
         "",
         item.privacy,
         "",
-        "GitHub (open source, MIT): https://github.com/erstdev/erst_dev_adblocker",
-        "Email: erst_dev@mail.ru"
+        "GitHub (open source, MIT): https://github.com/erridyum/erridyum_adblocker",
+        "Email: erridyum@mail.ru"
     ];
     return lines.join("\n") + "\n";
 }

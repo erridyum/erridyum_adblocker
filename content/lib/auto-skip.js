@@ -43,7 +43,9 @@
      MutationObserver — точечно.
    ============================================================ */
 
-const LOG = "[erst_dev_adblocker]";
+/* exported startAutoSkip */
+
+const LOG = "[erridyum_adblocker]";
 
 const SKIP_SELECTORS = [
     '[data-testid="ad-skip-button"]',            // VK Video
@@ -59,7 +61,7 @@ const YT_PLAYER_SELECTORS = [
     ".html5-video-player"
 ];
 const YT_AD_CLASS = "ad-showing";
-const OVERLAY_ID = "erst-yt-ad-overlay";
+const OVERLAY_ID = "erridyum-yt-ad-overlay";
 
 // Хосты YouTube. periodicCheck выполняется только на них —
 // чтобы страховочный интервал не давал ложных кликов на других сайтах.
@@ -67,8 +69,7 @@ const YT_HOSTS = [
     "youtube.com",
     "www.youtube.com",
     "m.youtube.com",
-    "music.youtube.com",
-    "youtu.be"
+    "music.youtube.com"
 ];
 
 // Хосты RuTube.
@@ -132,7 +133,9 @@ function restoreVideoState() {
 function showAdOverlay() {
     if (document.getElementById(OVERLAY_ID)) return;
 
-    const player = document.querySelector(YT_PLAYER_SELECTORS.join(","));
+    const player = /** @type {HTMLElement|null} */ (
+        document.querySelector(YT_PLAYER_SELECTORS.join(","))
+    );
     if (!player) return;
 
     const overlay = document.createElement("div");
@@ -251,19 +254,28 @@ function getPlayer() {
     return null;
 }
 
+/**
+ * Ускоряет и глушит ролик, запомнив состояние плеера до вмешательства.
+ * Вызывается и из observer, и из страховочного интервала.
+ *
+ * @param {Element} player - элемент плеера YouTube
+ */
+function speedUpAdVideo(player) {
+    const video = player.querySelector("video");
+    if (!video) return;
+
+    rememberVideoState(video);
+    if (video.playbackRate !== YT_SPEED) {
+        video.playbackRate = YT_SPEED;
+        video.muted = true;
+    }
+}
+
 function handleYoutubeAdStart() {
     const player = getPlayer();
     if (!player) return;
 
-    const video = player.querySelector("video");
-    if (video) {
-        rememberVideoState(video);
-        if (video.playbackRate !== YT_SPEED) {
-            video.playbackRate = YT_SPEED;
-            video.muted = true;
-        }
-    }
-
+    speedUpAdVideo(player);
     showAdOverlay();
     trySkipButton();
 }
@@ -354,17 +366,8 @@ function periodicCheck() {
     const isAd = player.classList.contains(YT_AD_CLASS);
 
     if (isAd) {
-        const video = player.querySelector("video");
-        if (video) {
-            rememberVideoState(video);
-            if (video.playbackRate !== YT_SPEED) {
-                video.playbackRate = YT_SPEED;
-                video.muted = true;
-            }
-        }
-        if (!document.getElementById(OVERLAY_ID)) {
-            showAdOverlay();
-        }
+        speedUpAdVideo(player);
+        showAdOverlay();
         // Клик по кнопке — просто на всякий случай
         trySkipButton();
         wasAdShowing = true;

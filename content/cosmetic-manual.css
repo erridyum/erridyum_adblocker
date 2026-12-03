@@ -7,7 +7,6 @@
 /* ---------- AdFox (Яндекс) ---------- */
 [data-role^="fox-tail"],
 [data-role^="fox::"],
-div.fox-tail,
 div[class*="fox-tail"] {
     display: none !important;
 }
@@ -38,8 +37,7 @@ div[class^="yandex_ad"],
 
 /* ---------- Яндекс — РСЯ (гарантийные показы на поиске) ---------- */
 [data-layout-part="cr"],
-[id^="advRsyaReact_"],
-[id^="advRsyaReact_rsya-guarantee"] {
+[id^="advRsyaReact_"] {
     display: none !important;
 }
 
@@ -68,7 +66,6 @@ div[id^="gpt-passback"] {
 [id^="auto-slide-ad"],
 [id*="-ad-item_"],
 [class*="auto-slide-ad"],
-[class*="dzen-desktop--auto-slide-ad"],
 a.yrw-url[href*="yandex.ru/an/count"] {
     display: none !important;
 }

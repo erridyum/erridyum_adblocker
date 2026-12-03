@@ -36,7 +36,7 @@ const DEFAULT_LANGUAGE = "en";
 
 let currentLanguage = DEFAULT_LANGUAGE;
 
-export function isSupportedLanguage(value) {
+function isSupportedLanguage(value) {
     return typeof value === "string" && Object.hasOwn(DICTIONARIES, value);
 }
 
@@ -59,7 +59,7 @@ export function detectLanguage() {
 /**
  * Сохранённый язык или null, если пользователь ещё не выбирал.
  */
-export async function getStoredLanguage() {
+async function getStoredLanguage() {
     try {
         const data = await chrome.storage.local.get(STORAGE_KEY);
         return isSupportedLanguage(data[STORAGE_KEY]) ? data[STORAGE_KEY] : null;
@@ -109,23 +109,31 @@ export function t(key, substitutions) {
  * Заполняет статические тексты popup и выставляет lang у <html>.
  * Динамические строки (лейбл тога, кнопка добавления) обновляет
  * popup.js через t() и повторный рендер.
+ *
+ * @param {Document|HTMLElement} [root]
  */
 export function applyI18n(root = document) {
     if (!root || !root.querySelectorAll) return;
 
-    for (const el of root.querySelectorAll("[data-i18n]")) {
+    /** @param {string} selector @returns {NodeListOf<HTMLElement>} */
+    const elements = (selector) =>
+        /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(selector));
+
+    for (const el of elements("[data-i18n]")) {
         el.textContent = t(el.dataset.i18n);
     }
 
-    for (const el of root.querySelectorAll("[data-i18n-title]")) {
+    for (const el of elements("[data-i18n-title]")) {
         el.title = t(el.dataset.i18nTitle);
     }
 
-    for (const el of root.querySelectorAll("[data-i18n-aria-label]")) {
+    for (const el of elements("[data-i18n-aria-label]")) {
         el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
     }
 
-    for (const el of root.querySelectorAll("[data-i18n-placeholder]")) {
+    for (const el of /** @type {NodeListOf<HTMLInputElement>} */ (
+        root.querySelectorAll("[data-i18n-placeholder]")
+    )) {
         el.placeholder = t(el.dataset.i18nPlaceholder);
     }
 

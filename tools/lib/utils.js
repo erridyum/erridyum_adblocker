@@ -15,6 +15,7 @@
  * @returns {boolean} true если только ASCII
  */
 export function isAsciiOnly(str) {
+    // eslint-disable-next-line no-control-regex -- диапазон \x00-\x7F здесь и есть проверка ASCII
     return /^[\x00-\x7F]*$/.test(str);
 }
 

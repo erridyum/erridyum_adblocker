@@ -15,6 +15,7 @@ export const east = [
             reloadPage: "Перезагрузить страницу",
             reportProblem: "Сообщить о проблеме",
             copyEmail: "Скопировать email",
+            leaveReview: "Оставить отзыв",
             settings: "Настройки",
             back: "Назад",
             languageTitle: "Язык интерфейса",
@@ -26,8 +27,8 @@ export const east = [
             addDomain: "+ Добавить {domain}",
             remove: "Удалить",
             copied: "Скопировано",
-            mailSubject: "erst_dev AdBlocker — проблема",
-            mailBody: "Привет!\n\nРасширение: erst_dev AdBlocker v{version}\nСтраница: {url}\n\nЧто происходит:\n(опиши проблему)\n\nКак воспроизвести:\n1. \n2. \n3. \n\nОжидал:\n(что должно было быть)",
+            mailSubject: "erridyum AdBlocker — проблема",
+            mailBody: "Привет!\n\nРасширение: erridyum AdBlocker v{version}\nСтраница: {url}\n\nЧто происходит:\n(опиши проблему)\n\nКак воспроизвести:\n1. \n2. \n3. \n\nОжидал:\n(что должно было быть)",
             mailNoPage: "(нет)"
         }
     },
@@ -46,6 +47,7 @@ export const east = [
             reloadPage: "Վերաբեռնել էջը",
             reportProblem: "Հայտնել խնդրի մասին",
             copyEmail: "Պատճենել էլ. հասցեն",
+            leaveReview: "Թողնել կարծիք",
             settings: "Կարգավորումներ",
             back: "Հետ",
             languageTitle: "Ինտերֆեյսի լեզու",
@@ -57,8 +59,8 @@ export const east = [
             addDomain: "+ Ավելացնել {domain}",
             remove: "Հեռացնել",
             copied: "Պատճենված է",
-            mailSubject: "erst_dev AdBlocker — խնդիր",
-            mailBody: "Ողջույն։\n\nԸնդլայնում՝ erst_dev AdBlocker v{version}\nԷջ՝ {url}\n\nԻնչ է կատարվում.\n(նկարագրեք խնդիրը)\n\nԻնչպես վերարտադրել.\n1. \n2. \n3. \n\nՍպասում էի.\n(ինչ պետք է լիներ)",
+            mailSubject: "erridyum AdBlocker — խնդիր",
+            mailBody: "Ողջույն։\n\nԸնդլայնում՝ erridyum AdBlocker v{version}\nԷջ՝ {url}\n\nԻնչ է կատարվում.\n(նկարագրեք խնդիրը)\n\nԻնչպես վերարտադրել.\n1. \n2. \n3. \n\nՍպասում էի.\n(ինչ պետք է լիներ)",
             mailNoPage: "(չկա)"
         }
     },
@@ -77,6 +79,7 @@ export const east = [
             reloadPage: "Səhifəni yenilə",
             reportProblem: "Problem barədə məlumat ver",
             copyEmail: "E-poçtu kopyala",
+            leaveReview: "Rəy bildirin",
             settings: "Parametrlər",
             back: "Geri",
             languageTitle: "İnterfeys dili",
@@ -88,8 +91,8 @@ export const east = [
             addDomain: "+ {domain} əlavə et",
             remove: "Sil",
             copied: "Kopyalandı",
-            mailSubject: "erst_dev AdBlocker — problem",
-            mailBody: "Salam!\n\nUzantı: erst_dev AdBlocker v{version}\nSəhifə: {url}\n\nNə baş verir:\n(problemi təsvir edin)\n\nNecə təkrarlamaq olar:\n1. \n2. \n3. \n\nGözlənilən:\n(nə olmalı idi)",
+            mailSubject: "erridyum AdBlocker — problem",
+            mailBody: "Salam!\n\nUzantı: erridyum AdBlocker v{version}\nSəhifə: {url}\n\nNə baş verir:\n(problemi təsvir edin)\n\nNecə təkrarlamaq olar:\n1. \n2. \n3. \n\nGözlənilən:\n(nə olmalı idi)",
             mailNoPage: "(yoxdur)"
         }
     },
@@ -108,6 +111,7 @@ export const east = [
             reloadPage: "Перазагрузіць старонку",
             reportProblem: "Паведаміць пра праблему",
             copyEmail: "Скапіраваць email",
+            leaveReview: "Пакінуць водгук",
             settings: "Налады",
             back: "Назад",
             languageTitle: "Мова інтэрфейсу",
@@ -119,8 +123,8 @@ export const east = [
             addDomain: "+ Дадаць {domain}",
             remove: "Выдаліць",
             copied: "Скапіравана",
-            mailSubject: "erst_dev AdBlocker — праблема",
-            mailBody: "Прывітанне!\n\nПашырэнне: erst_dev AdBlocker v{version}\nСтаронка: {url}\n\nШто адбываецца:\n(апішыце праблему)\n\nЯк аднавіць:\n1. \n2. \n3. \n\nЧакаў:\n(што павінна было быць)",
+            mailSubject: "erridyum AdBlocker — праблема",
+            mailBody: "Прывітанне!\n\nПашырэнне: erridyum AdBlocker v{version}\nСтаронка: {url}\n\nШто адбываецца:\n(апішыце праблему)\n\nЯк аднавіць:\n1. \n2. \n3. \n\nЧакаў:\n(што павінна было быць)",
             mailNoPage: "(няма)"
         }
     },
@@ -139,6 +143,7 @@ export const east = [
             reloadPage: "Laadi leht uuesti",
             reportProblem: "Teata probleemist",
             copyEmail: "Kopeeri e-post",
+            leaveReview: "Jäta arvustus",
             settings: "Seaded",
             back: "Tagasi",
             languageTitle: "Kasutajaliidese keel",
@@ -150,8 +155,8 @@ export const east = [
             addDomain: "+ Lisa {domain}",
             remove: "Eemalda",
             copied: "Kopeeritud",
-            mailSubject: "erst_dev AdBlocker — probleem",
-            mailBody: "Tere!\n\nLaiendus: erst_dev AdBlocker v{version}\nLeht: {url}\n\nMis juhtub:\n(kirjelda probleemi)\n\nKuidas korrata:\n1. \n2. \n3. \n\nOotasin:\n(mis oleks pidanud juhtuma)",
+            mailSubject: "erridyum AdBlocker — probleem",
+            mailBody: "Tere!\n\nLaiendus: erridyum AdBlocker v{version}\nLeht: {url}\n\nMis juhtub:\n(kirjelda probleemi)\n\nKuidas korrata:\n1. \n2. \n3. \n\nOotasin:\n(mis oleks pidanud juhtuma)",
             mailNoPage: "(puudub)"
         }
     },
@@ -170,6 +175,7 @@ export const east = [
             reloadPage: "გვერდის გადატვირთვა",
             reportProblem: "პრობლემის შეტყობინება",
             copyEmail: "ელფოსტის კოპირება",
+            leaveReview: "დატოვეთ შეფასება",
             settings: "პარამეტრები",
             back: "უკან",
             languageTitle: "ინტერფეისის ენა",
@@ -181,8 +187,8 @@ export const east = [
             addDomain: "+ {domain}-ის დამატება",
             remove: "წაშლა",
             copied: "დაკოპირებულია",
-            mailSubject: "erst_dev AdBlocker — პრობლემა",
-            mailBody: "გამარჯობა!\n\nგაფართოება: erst_dev AdBlocker v{version}\nგვერდი: {url}\n\nრა ხდება:\n(აღწერეთ პრობლემა)\n\nროგორ გავამეოროთ:\n1. \n2. \n3. \n\nველოდი:\n(რა უნდა მომხდარიყო)",
+            mailSubject: "erridyum AdBlocker — პრობლემა",
+            mailBody: "გამარჯობა!\n\nგაფართოება: erridyum AdBlocker v{version}\nგვერდი: {url}\n\nრა ხდება:\n(აღწერეთ პრობლემა)\n\nროგორ გავამეოროთ:\n1. \n2. \n3. \n\nველოდი:\n(რა უნდა მომხდარიყო)",
             mailNoPage: "(არ არის)"
         }
     },
@@ -201,6 +207,7 @@ export const east = [
             reloadPage: "Бетті қайта жүктеу",
             reportProblem: "Мәселе туралы хабарлау",
             copyEmail: "Email көшіру",
+            leaveReview: "Пікір қалдыру",
             settings: "Параметрлер",
             back: "Артқа",
             languageTitle: "Интерфейс тілі",
@@ -212,8 +219,8 @@ export const east = [
             addDomain: "+ {domain} қосу",
             remove: "Жою",
             copied: "Көшірілді",
-            mailSubject: "erst_dev AdBlocker — мәселе",
-            mailBody: "Сәлеметсіз бе!\n\nКеңейтім: erst_dev AdBlocker v{version}\nБет: {url}\n\nНе болып жатыр:\n(мәселені сипаттаңыз)\n\nҚалай қайталауға болады:\n1. \n2. \n3. \n\nКүткенім:\n(не болуы керек еді)",
+            mailSubject: "erridyum AdBlocker — мәселе",
+            mailBody: "Сәлеметсіз бе!\n\nКеңейтім: erridyum AdBlocker v{version}\nБет: {url}\n\nНе болып жатыр:\n(мәселені сипаттаңыз)\n\nҚалай қайталауға болады:\n1. \n2. \n3. \n\nКүткенім:\n(не болуы керек еді)",
             mailNoPage: "(жоқ)"
         }
     },
@@ -232,6 +239,7 @@ export const east = [
             reloadPage: "Баракты кайра жүктөө",
             reportProblem: "Көйгөй тууралуу билдирүү",
             copyEmail: "Email көчүрүү",
+            leaveReview: "Пикир калтыруу",
             settings: "Жөндөөлөр",
             back: "Артка",
             languageTitle: "Интерфейс тили",
@@ -243,8 +251,8 @@ export const east = [
             addDomain: "+ {domain} кошуу",
             remove: "Өчүрүү",
             copied: "Көчүрүлдү",
-            mailSubject: "erst_dev AdBlocker — көйгөй",
-            mailBody: "Салам!\n\nКеңейтүү: erst_dev AdBlocker v{version}\nБарак: {url}\n\nЭмне болуп жатат:\n(көйгөйдү сүрөттөңүз)\n\nКантип кайталоо керек:\n1. \n2. \n3. \n\nКүткөнүм:\n(эмне болушу керек эле)",
+            mailSubject: "erridyum AdBlocker — көйгөй",
+            mailBody: "Салам!\n\nКеңейтүү: erridyum AdBlocker v{version}\nБарак: {url}\n\nЭмне болуп жатат:\n(көйгөйдү сүрөттөңүз)\n\nКантип кайталоо керек:\n1. \n2. \n3. \n\nКүткөнүм:\n(эмне болушу керек эле)",
             mailNoPage: "(жок)"
         }
     },
@@ -263,6 +271,7 @@ export const east = [
             reloadPage: "Pārlādēt lapu",
             reportProblem: "Ziņot par problēmu",
             copyEmail: "Kopēt e-pastu",
+            leaveReview: "Atstāt atsauksmi",
             settings: "Iestatījumi",
             back: "Atpakaļ",
             languageTitle: "Saskarnes valoda",
@@ -274,8 +283,8 @@ export const east = [
             addDomain: "+ Pievienot {domain}",
             remove: "Noņemt",
             copied: "Kopēts",
-            mailSubject: "erst_dev AdBlocker — problēma",
-            mailBody: "Sveiki!\n\nPaplašinājums: erst_dev AdBlocker v{version}\nLapa: {url}\n\nKas notiek:\n(aprakstiet problēmu)\n\nKā atkārtot:\n1. \n2. \n3. \n\nGaidīju:\n(kam vajadzēja notikt)",
+            mailSubject: "erridyum AdBlocker — problēma",
+            mailBody: "Sveiki!\n\nPaplašinājums: erridyum AdBlocker v{version}\nLapa: {url}\n\nKas notiek:\n(aprakstiet problēmu)\n\nKā atkārtot:\n1. \n2. \n3. \n\nGaidīju:\n(kam vajadzēja notikt)",
             mailNoPage: "(nav)"
         }
     },
@@ -294,6 +303,7 @@ export const east = [
             reloadPage: "Įkelti puslapį iš naujo",
             reportProblem: "Pranešti apie problemą",
             copyEmail: "Kopijuoti el. paštą",
+            leaveReview: "Palikti atsiliepimą",
             settings: "Nustatymai",
             back: "Atgal",
             languageTitle: "Sąsajos kalba",
@@ -305,8 +315,8 @@ export const east = [
             addDomain: "+ Pridėti {domain}",
             remove: "Pašalinti",
             copied: "Nukopijuota",
-            mailSubject: "erst_dev AdBlocker — problema",
-            mailBody: "Sveiki!\n\nPlėtinys: erst_dev AdBlocker v{version}\nPuslapis: {url}\n\nKas vyksta:\n(aprašykite problemą)\n\nKaip atkartoti:\n1. \n2. \n3. \n\nTikėjausi:\n(kas turėjo būti)",
+            mailSubject: "erridyum AdBlocker — problema",
+            mailBody: "Sveiki!\n\nPlėtinys: erridyum AdBlocker v{version}\nPuslapis: {url}\n\nKas vyksta:\n(aprašykite problemą)\n\nKaip atkartoti:\n1. \n2. \n3. \n\nTikėjausi:\n(kas turėjo būti)",
             mailNoPage: "(nėra)"
         }
     },
@@ -325,6 +335,7 @@ export const east = [
             reloadPage: "Reîncarcă pagina",
             reportProblem: "Raportează o problemă",
             copyEmail: "Copiază e-mailul",
+            leaveReview: "Lăsați o recenzie",
             settings: "Setări",
             back: "Înapoi",
             languageTitle: "Limba interfeței",
@@ -336,8 +347,8 @@ export const east = [
             addDomain: "+ Adaugă {domain}",
             remove: "Elimină",
             copied: "Copiat",
-            mailSubject: "erst_dev AdBlocker — problemă",
-            mailBody: "Salut!\n\nExtensie: erst_dev AdBlocker v{version}\nPagină: {url}\n\nCe se întâmplă:\n(descrie problema)\n\nCum se reproduce:\n1. \n2. \n3. \n\nMă așteptam:\n(ce ar fi trebuit să se întâmple)",
+            mailSubject: "erridyum AdBlocker — problemă",
+            mailBody: "Salut!\n\nExtensie: erridyum AdBlocker v{version}\nPagină: {url}\n\nCe se întâmplă:\n(descrie problema)\n\nCum se reproduce:\n1. \n2. \n3. \n\nMă așteptam:\n(ce ar fi trebuit să se întâmple)",
             mailNoPage: "(niciuna)"
         }
     },
@@ -356,6 +367,7 @@ export const east = [
             reloadPage: "Аз нав бор кардани саҳифа",
             reportProblem: "Хабар додан дар бораи мушкилот",
             copyEmail: "Нусхабардории email",
+            leaveReview: "Баргузорӣ гузоштан",
             settings: "Танзимотҳо",
             back: "Бозгашт",
             languageTitle: "Забони интерфейс",
@@ -367,8 +379,8 @@ export const east = [
             addDomain: "+ Илова кардани {domain}",
             remove: "Нест кардан",
             copied: "Нусхабардорӣ шуд",
-            mailSubject: "erst_dev AdBlocker — мушкилот",
-            mailBody: "Салом!\n\nВасеъшавӣ: erst_dev AdBlocker v{version}\nСаҳифа: {url}\n\nЧӣ рӯй медиҳад:\n(мушкилотро тавсиф кунед)\n\nЧӣ тавр такрор кардан:\n1. \n2. \n3. \n\nМан интизор будам:\n(чӣ бояд мешуд)",
+            mailSubject: "erridyum AdBlocker — мушкилот",
+            mailBody: "Салом!\n\nВасеъшавӣ: erridyum AdBlocker v{version}\nСаҳифа: {url}\n\nЧӣ рӯй медиҳад:\n(мушкилотро тавсиф кунед)\n\nЧӣ тавр такрор кардан:\n1. \n2. \n3. \n\nМан интизор будам:\n(чӣ бояд мешуд)",
             mailNoPage: "(нест)"
         }
     },
@@ -387,6 +399,7 @@ export const east = [
             reloadPage: "Sahypany täzeden ýükle",
             reportProblem: "Mesela barada habar ber",
             copyEmail: "E-poçtany göçür",
+            leaveReview: "Syn goýmak",
             settings: "Sazlamalar",
             back: "Yza",
             languageTitle: "Interfeýs dili",
@@ -398,8 +411,8 @@ export const east = [
             addDomain: "+ {domain} goş",
             remove: "Aýyr",
             copied: "Göçürildi",
-            mailSubject: "erst_dev AdBlocker — mesele",
-            mailBody: "Salam!\n\nGiňeltme: erst_dev AdBlocker v{version}\nSahypa: {url}\n\nNäme bolýar:\n(meseläni beýan ediň)\n\nNädip gaýtalamaly:\n1. \n2. \n3. \n\nMen garaşdym:\n(näme bolmalydy)",
+            mailSubject: "erridyum AdBlocker — mesele",
+            mailBody: "Salam!\n\nGiňeltme: erridyum AdBlocker v{version}\nSahypa: {url}\n\nNäme bolýar:\n(meseläni beýan ediň)\n\nNädip gaýtalamaly:\n1. \n2. \n3. \n\nMen garaşdym:\n(näme bolmalydy)",
             mailNoPage: "(ýok)"
         }
     },
@@ -418,6 +431,7 @@ export const east = [
             reloadPage: "Sahifani qayta yuklash",
             reportProblem: "Muammo haqida xabar berish",
             copyEmail: "Emailni nusxalash",
+            leaveReview: "Sharh qoldirish",
             settings: "Sozlamalar",
             back: "Orqaga",
             languageTitle: "Interfeys tili",
@@ -429,8 +443,8 @@ export const east = [
             addDomain: "+ {domain} qoʻshish",
             remove: "Oʻchirish",
             copied: "Nusxalandi",
-            mailSubject: "erst_dev AdBlocker — muammo",
-            mailBody: "Salom!\n\nKengaytma: erst_dev AdBlocker v{version}\nSahifa: {url}\n\nNima boʻlyapti:\n(muammoni tavsiflang)\n\nQanday takrorlash mumkin:\n1. \n2. \n3. \n\nKutgan edim:\n(nima boʻlishi kerak edi)",
+            mailSubject: "erridyum AdBlocker — muammo",
+            mailBody: "Salom!\n\nKengaytma: erridyum AdBlocker v{version}\nSahifa: {url}\n\nNima boʻlyapti:\n(muammoni tavsiflang)\n\nQanday takrorlash mumkin:\n1. \n2. \n3. \n\nKutgan edim:\n(nima boʻlishi kerak edi)",
             mailNoPage: "(yoʻq)"
         }
     }

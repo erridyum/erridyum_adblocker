@@ -25,6 +25,8 @@ shadow-корни через composedParent и кэш playerShadowHosts.
 нами ранее, разскрываются (unhideAncestorsOfPlayer).
 =========================================================== */
 
+/* exported hideAdInElement, revalidateHidden, scanForPlayerShadowHosts, containsPlayerDeep, startAdMarkerHiding */
+
 const AD_TEXT_MARKERS = [
     "реклама",
     "реклам",
@@ -120,14 +122,6 @@ const AD_CONTAINER_SELECTORS = [
     '[data-new-adtune="true"]',
     '[data-cv3dnq1w-click="imageGallery"]',
     '[data-cv3dnq1w-click="title"]',
-    // Карточка рекламы mail.ru (правый столбец). Классы со хешами
-    // styled-components, но стабильны в пределах сборки mail.ru.
-    // .sc-11jeste — сама карточка; .sc-1ymix5g — её внутренняя панель
-    // «Объявление скрыто», поэтому карточка должна идти в списке раньше:
-    // findAdContainer берёт ближайший предок по первому совпавшему селектору.
-    '.sc-11jeste',
-    '.sc-1v5ykgi',
-    '.sc-1ymix5g',
 ];
 const STRUCTURAL_SELECTORS = [
     "html",
@@ -155,7 +149,6 @@ const STRUCTURAL_SELECTORS = [
 // (звук при этом продолжает играть).
 const PLAYER_SELECTORS = [
     "video",
-    "[class='video-player']",
     "[class='player-wrapper']",
     "[class*='player-container']",
     "[class*='PlayerContainer']",
@@ -164,7 +157,6 @@ const PLAYER_SELECTORS = [
     "[class*='videoplayer']",
     "#movie_player",
     ".html5-video-player",
-    "[data-testid='video-player']",
     "[data-testid*='video-player']",
 ];
 
@@ -317,7 +309,7 @@ function unhideAncestorsOfPlayer(host) {
         if (hiddenByUs.has(node)) {
             node.style.removeProperty("display");
             hiddenByUs.delete(node);
-            console.log("[erst_dev_adblocker] unhid player ancestor");
+            console.log("[erridyum_adblocker] unhid player ancestor");
         }
         node = composedParent(node);
     }
@@ -329,12 +321,7 @@ function isStructuralElement(el) {
     // Shadow-хост может быть плеером (VK Video). Скрывать его нельзя.
     if (el.shadowRoot) return true;
 
-    for (const sel of STRUCTURAL_SELECTORS) {
-        try {
-            if (el.matches(sel)) return true;
-        } catch (e) {}
-    }
-    return false;
+    return matchesAny(el, STRUCTURAL_SELECTORS);
 }
 
 /**
@@ -352,8 +339,8 @@ function isInsidePlayer(el) {
     let root = el.getRootNode ? el.getRootNode() : null;
     while (root && root.host) {
         const host = root.host;
-        if (matchesAny(host, PLAYER_SELECTORS)) return true;
         if (playerShadowHosts.has(host)) return true;
+        // closest() проверяет и сам host: ищем плеер среди его предков.
         for (const sel of PLAYER_SELECTORS) {
             try {
                 if (host.closest(sel)) return true;
@@ -586,7 +573,7 @@ function hideAdInElement(el, logPrefix) {
     if (isInsidePlayer(el)) return null;
     if (containsPlayerDeep(el)) return null;
 
-    let marker = matchMarker(collapsed);
+    const marker = matchMarker(collapsed);
     let target;
     if (marker && isStandaloneLabel(collapsed)) {
         // Самостоятельный лейбл: «Реклама», «Реклама 18+».
@@ -615,8 +602,8 @@ function hideAdInElement(el, logPrefix) {
 
         if (isRotatedAdLabel(el)) {
             target = findRotatedContainer(el);
-            // Rotated-детектор мог не найти контейнер: у Mail.ru
-            // рядом с лейблом есть .sc-1v5ykgi / .sc-1ymix5g.
+            // Rotated-детектор мог не найти контейнер: тогда пробуем
+            // явный рекламный контейнер по семантическим селекторам.
             if (!target) target = findAdContainerStrict(el);
         } else if (isJunkPrefixedLabel(collapsed)) {
             target = findAdContainerStrict(el);
@@ -632,11 +619,11 @@ function hideAdInElement(el, logPrefix) {
     if (isInsidePlayer(target)) return null;
     if (containsPlayerDeep(target)) return null;
     if (isPageLevelElement(target)) {
-        console.warn("[erst_dev_adblocker] skip page-level element:", target);
+        console.warn("[erridyum_adblocker] skip page-level element:", target);
         return null;
     }
     if (isContentContainer(target)) {
-        console.warn("[erst_dev_adblocker] skip content container:", target);
+        console.warn("[erridyum_adblocker] skip content container:", target);
         return null;
     }
     if (isNoHideZone(target)) return null;
@@ -688,7 +675,7 @@ function revalidateHidden() {
     }
 
     if (restored > 0) {
-        console.log(`[erst_dev_adblocker] revalidated hidden: ${restored} restored`);
+        console.log(`[erridyum_adblocker] revalidated hidden: ${restored} restored`);
     }
 
     return restored;
@@ -703,7 +690,7 @@ function hideAdMarkers() {
 
     const candidates = document.querySelectorAll("span, div, a");
     for (const el of candidates) {
-        hideAdInElement(el, "[erst_dev_adblocker] hid ad marker block:");
+        hideAdInElement(el, "[erridyum_adblocker] hid ad marker block:");
     }
 }
 
@@ -712,7 +699,7 @@ function startAdMarkerHiding() {
         try {
             hideAdMarkers();
         } catch (e) {
-            console.error("[erst_dev_adblocker] hideAdMarkers failed:", e);
+            console.error("[erridyum_adblocker] hideAdMarkers failed:", e);
         }
     };
     if (document.readyState === "loading") {

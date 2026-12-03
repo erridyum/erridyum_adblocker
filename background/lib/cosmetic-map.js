@@ -30,7 +30,7 @@ export async function loadCosmeticMap() {
     const url = chrome.runtime.getURL("rules/cosmetic-map.json");
     const response = await fetch(url);
     cosmeticMapCache = await response.json();
-    console.log(`[erst_dev_adblocker] cosmetic map loaded: ${Object.keys(cosmeticMapCache).length} domains`);
+    console.log(`[erridyum_adblocker] cosmetic map loaded: ${Object.keys(cosmeticMapCache).length} domains`);
     return cosmeticMapCache;
 }
 
@@ -45,7 +45,7 @@ export async function loadCosmeticExclude() {
     const url = chrome.runtime.getURL("rules/cosmetic-exclude.json");
     const response = await fetch(url);
     cosmeticExcludeCache = await response.json();
-    console.log(`[erst_dev_adblocker] cosmetic exclude loaded: ${Object.keys(cosmeticExcludeCache).length} domains`);
+    console.log(`[erridyum_adblocker] cosmetic exclude loaded: ${Object.keys(cosmeticExcludeCache).length} domains`);
     return cosmeticExcludeCache;
 }
 

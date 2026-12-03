@@ -3,7 +3,7 @@
   "minimum_chrome_version": "105",
   "default_locale": "en",
   "name": "__MSG_appName__",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "__MSG_appDescription__",
   "icons": {
     "16": "icons/icon16.png",
@@ -38,7 +38,7 @@
     }
   ],
   "action": {
-    "default_title": "erst_dev AdBlocker",
+    "default_title": "erridyum AdBlocker",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

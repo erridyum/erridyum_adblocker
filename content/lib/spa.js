@@ -14,19 +14,21 @@
    - refreshSelectors      (inject-css.js)
    ============================================================ */
 
+/* exported watchUrlChanges */
+
 /**
  * Регистрирует все слушатели смены URL.
  * Вызывается один раз при старте content script.
  *
- * Флаг __erstUrlWatcherInstalled защищает от повторной установки,
+ * Флаг __erridyumUrlWatcherInstalled защищает от повторной установки,
  * если content script будет инжектирован дважды (например, через
  * chrome.scripting.executeScript в будущем). При повторной установке
  * history.pushState/replaceState обернулись бы второй раз, и notify()
  * вызывался бы N раз на каждое изменение URL.
  */
 function watchUrlChanges() {
-    if (window.__erstUrlWatcherInstalled) return;
-    window.__erstUrlWatcherInstalled = true;
+    if (window.__erridyumUrlWatcherInstalled) return;
+    window.__erridyumUrlWatcherInstalled = true;
 
     const notify = () => refreshSelectors(window.location.href);
 
