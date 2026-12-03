@@ -136,7 +136,7 @@ tools/                   — Node.js: конвертер, сборка, икон
 
 ## Известные ограничения
 
-- Не поддерживаются uBlock-специфичные селекторы `:has-text(...)` (287 правил в EasyList): для них нужен отдельный content-script движок.
+- Не поддерживаются uBlock-специфичные селекторы `:has-text(...)` (287 правил в EasyList): универсальный движок не планируется, при необходимости делаем точечные правила под конкретный сайт.
 - Не поддерживается extended-синтаксис AdGuard/uBlock/ABP (`:style()`, `:remove()`, `:upward()`, `:matches-path()`, `:matches-css()`, `:matches-attr()`, `:contains()`, `:xpath()`, `:-abp-properties()`, `+js()`). Эти правила отбрасываются на этапе конвертации.
 - Не поддерживаются модификаторы `$redirect`, `$redirect-rule`, `$rewrite`, `$denyallow`, `$csp`, `$removeparam`, `$replace`, `$header`, `$method`, `$to`, `$from`, `$important`, `$badfilter`, `$match-case`, `$inline-script`, `$inline-font`, `$generichide`, `$elemhide`, `$genericblock`. Правила с ними отбрасываются целиком.
 - Regexp-правила `/regexp/$mods` и regexp-исключения `@@/regexp/$mods` — 1025 штук отсеиваются.
