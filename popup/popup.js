@@ -1,4 +1,5 @@
 import { MSG } from "../shared/messages.js";
+import { readUserRulesMap } from "../shared/user-rules.js";
 import {
     LANGUAGE_CODES,
     LANGUAGE_META,
@@ -42,6 +43,7 @@ let currentDomain = null;
 let currentUrl = null;
 let currentVersion = null;
 let currentWhitelist = [];
+let currentUserRuleCount = 0;
 
 // Состояние searchable-select.
 let languageQuery = "";
@@ -73,6 +75,8 @@ async function loadState() {
 
         renderWhitelist(currentWhitelist);
         updateAddButton(currentWhitelist);
+        updatePickerButton();
+        await loadUserRulesCount();
     } catch (e) {
         console.error("loadState failed:", e);
     }
@@ -137,6 +141,91 @@ function updateAddButton(whitelist) {
     } else {
         btn.disabled = false;
         btn.textContent = t("addDomain", { domain: currentDomain });
+    }
+}
+
+// ------------------------------------------------------------
+// Мои правила (пикер)
+// ------------------------------------------------------------
+
+function updatePickerButton() {
+    getButton("block-element").disabled = !currentDomain;
+}
+
+async function loadUserRulesCount() {
+    if (!currentDomain) {
+        currentUserRuleCount = 0;
+        updateRulesCount();
+        return;
+    }
+
+    try {
+        const map = await readUserRulesMap();
+        currentUserRuleCount = Array.isArray(map[currentDomain])
+            ? map[currentDomain].length
+            : 0;
+    } catch (e) {
+        console.error("loadUserRulesCount failed:", e);
+        currentUserRuleCount = 0;
+    }
+
+    updateRulesCount();
+}
+
+function updateRulesCount() {
+    getElementById("rules-count").textContent = String(currentUserRuleCount);
+}
+
+function openRulesPage() {
+    void chrome.tabs.create({
+        url: chrome.runtime.getURL("pages/rules.html")
+    });
+}
+
+/**
+ * @param {unknown} error
+ */
+function showPickerError(error) {
+    const box = getElementById("picker-error");
+    const message = error instanceof Error ? error.message : String(error);
+    const short = message.split(".")[0].trim();
+
+    box.textContent = short ? `⚠ ${short}` : "⚠";
+    box.hidden = false;
+}
+
+function hidePickerError() {
+    const box = getElementById("picker-error");
+    box.hidden = true;
+    box.textContent = "";
+}
+
+async function startElementPicker() {
+    hidePickerError();
+
+    if (!currentDomain) return;
+
+    try {
+        const [tab] = await chrome.tabs.query({
+            active: true,
+            currentWindow: true
+        });
+
+        if (!tab || typeof tab.id !== "number") {
+            showPickerError(t("noActiveTab"));
+            return;
+        }
+
+        await chrome.tabs.sendMessage(tab.id, {
+            type: MSG.POPUP_START_PICKER
+        });
+
+        // Попап закрываем сразу: иначе он перекрывает страницу, на
+        // которой нужно выбрать элемент.
+        window.close();
+    } catch (e) {
+        console.error("startElementPicker failed:", e);
+        showPickerError(e);
     }
 }
 
@@ -422,6 +511,8 @@ function applyLanguage(language) {
     updateToggleLabel(getInput("enabled-toggle").checked);
     renderWhitelist(currentWhitelist);
     updateAddButton(currentWhitelist);
+    updateRulesCount();
+    updatePickerButton();
     renderLanguageTrigger(language);
 
     if (!getElementById("language-panel").hidden) {
@@ -535,6 +626,10 @@ setupRouter();
 
 getInput("enabled-toggle").addEventListener("change", toggleEnabled);
 getButton("add-current").addEventListener("click", addCurrent);
+getButton("block-element").addEventListener("click", () => {
+    void startElementPicker();
+});
+getButton("open-rules").addEventListener("click", openRulesPage);
 getElementById("reload-page").addEventListener("click", reloadActiveTab);
 getElementById("feedback-bug").addEventListener("click", (e) => {
     e.preventDefault();

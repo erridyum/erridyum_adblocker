@@ -36,6 +36,18 @@
 
     <div class="note" data-i18n="whitelistNote"></div>
 
+    <div class="section rules-summary">
+        <button type="button" id="open-rules" class="rules-link">
+            <span data-i18n="myRules"></span>
+            <span id="rules-count" class="rules-count">0</span>
+            <span class="rules-arrow" aria-hidden="true">›</span>
+        </button>
+        <button id="block-element" class="btn-add"
+                data-i18n="blockElement" disabled></button>
+        <div class="note picker-hint" data-i18n="pickerHint"></div>
+        <div id="picker-error" class="picker-error" hidden></div>
+    </div>
+
     <button id="reload-page" class="btn-reload" style="display: none;" data-i18n="reloadPage"></button>
 
     <div class="feedback">

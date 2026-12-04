@@ -1,0 +1,258 @@
+/* ============================================================
+   Страница «Мои правила»: все домены и селекторы пикера.
+   ============================================================ */
+
+:root {
+    color-scheme: dark;
+    --bg: #1e1e1e;
+    --panel: #252525;
+    --row: #2a2a2a;
+    --border: #333;
+    --text: #eee;
+    --muted: #777;
+    --green: #4ade80;
+    --red: #ff6b6b;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, sans-serif;
+}
+
+.page {
+    max-width: 920px;
+    margin: 0 auto;
+}
+
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+h1 {
+    margin: 0;
+    color: var(--green);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.count {
+    min-width: 24px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: var(--row);
+    color: var(--green);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.btn-clear {
+    flex-shrink: 0;
+    padding: 7px 12px;
+    background: transparent;
+    color: var(--red);
+    border: 1px solid #553333;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.btn-clear:hover {
+    background: #2a1e1e;
+    border-color: var(--red);
+}
+
+.btn-clear[hidden] {
+    display: none;
+}
+
+.toolbar {
+    margin-bottom: 16px;
+}
+
+#rules-search {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+#rules-search:focus {
+    border-color: var(--green);
+}
+
+#rules-search::placeholder {
+    color: #666;
+}
+
+.rules-root {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.rules-group {
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--row);
+    border-bottom: 1px solid var(--border);
+}
+
+.group-domain {
+    margin: 0;
+    overflow: hidden;
+    color: #ddd;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-count {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #333;
+    color: #999;
+    font-size: 10px;
+    line-height: 16px;
+}
+
+.btn-reset-domain {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.btn-reset-domain:hover {
+    color: var(--red);
+}
+
+.rule-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 32px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 14px;
+    border-top: 1px solid #2e2e2e;
+}
+
+.group-header + .rule-row {
+    border-top: none;
+}
+
+.rule-row:hover {
+    background: var(--row);
+}
+
+.rule-info {
+    min-width: 0;
+}
+
+.rule-label {
+    margin-bottom: 2px;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rule-selector {
+    display: block;
+    overflow: hidden;
+    color: #8a8a8a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rule-date {
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.btn-delete {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    background: none;
+    color: var(--red);
+    border: none;
+    border-radius: 4px;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.btn-delete:hover {
+    background: #3a2222;
+    color: #ff4d4d;
+}
+
+.empty {
+    padding: 32px 16px;
+    color: var(--muted);
+    font-style: italic;
+    text-align: center;
+}
+
+.empty[hidden] {
+    display: none;
+}
+
+@media (max-width: 560px) {
+    body {
+        padding: 14px;
+    }
+
+    .rule-row {
+        grid-template-columns: minmax(0, 1fr) 32px;
+    }
+
+    .rule-date {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}

@@ -43,7 +43,12 @@ export default [
     },
     js.configs.recommended,
     {
-        files: ["background/**/*.js", "shared/**/*.js", "popup/**/*.js"],
+        files: [
+            "background/**/*.js",
+            "shared/**/*.js",
+            "popup/**/*.js",
+            "pages/**/*.js"
+        ],
         languageOptions: {
             ecmaVersion: "latest",
             sourceType: "module",
@@ -79,6 +84,15 @@ export default [
                 hideAdInElement: "readonly",
                 containsPlayerDeep: "readonly",
                 scanForPlayerShadowHosts: "readonly"
+            }
+        }
+    },
+    {
+        files: ["content/lib/picker.js"],
+        languageOptions: {
+            globals: {
+                isStructuralElement: "readonly",
+                containsPlayerDeep: "readonly"
             }
         }
     },

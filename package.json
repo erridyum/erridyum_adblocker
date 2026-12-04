@@ -2,7 +2,7 @@
   "author": "Абрамян Эрнест Каренович",
   "license": "MIT",
   "name": "erridyum_adblocker",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "Блокировщик рекламы для Chrome (Manifest V3)",
   "private": true,
   "type": "module",

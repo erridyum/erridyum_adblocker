@@ -5,6 +5,9 @@
      enabled: boolean
      whitelist: string[]
      language: string  (код языка из shared/locales, см. shared/i18n.js)
+     userBlockRules: { [hostname]: Array<{ selector, label, text, createdAt }> }
+                       (правила пикера, см. shared/user-rules.js
+                       и content/lib/picker.js)
 
    Диапазоны id (статический DNR + динамический DNR — Chrome
    использует единое пространство id для статических и

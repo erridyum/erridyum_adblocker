@@ -7,11 +7,14 @@
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-04
+
 ### Added
 
+- **Пикер: блокировка выбранного элемента.** В popup появилась секция «Мои правила»: кнопка «Заблокировать элемент» запускает режим выбора, клик по элементу сохраняет устойчивый селектор (`id` → классы без хешей CSS-модулей → путь с `:nth-of-type`) в `chrome.storage.local` по hostname и сразу скрывает его. Правила применяются отдельным `<style id="erridyum-user-rules">` с `display: none !important`, обновляются по `chrome.storage.onChanged` и перечитываются при смене hostname в SPA; лимит — 200 правил на домен. В popup — только ссылка «Мои правила» со счётчиком; список и управление вынесены на отдельную страницу. Там — группировка по домену, поиск, удаление одной строки, сброс домена и очистка всех правил; после удаления скрытие снимается сразу. Для каждого правила сохраняются `selector`, `label`, `text` и `createdAt`; старый формат (массив строк) читается как селектор и мигрирует при записи. Нельзя выбрать `html`, `body`, `main`, `header`, `footer`, `nav`, shadow-хосты, структурные элементы и контейнеры с плеером. В манифест добавлен `content/lib/picker.js`, в `eslint.config.js` — globals для guard-функций. Во все 44 словаря добавлены 7 ключей (`blockElement`, `pickerHint`, `myRules`, `resetRules`, `noRules`, `searchRules`, `clearAllRules`), теперь по 31 ключу на язык. Пункт 1 удалён из `PLAN.md`.
 - **ESLint.** `eslint.config.js` (flat config, ESLint 10) и `npm run lint`. Правила: `no-undef`, `no-unused-vars`, `eqeqeq`, `no-var`, `prefer-const`. Content-скрипты — классические скрипты в общем контексте, поэтому чужие имена объявлены `globals` по файлам, а свои помечены `/* exported */`. По результатам первого прогона: `let marker` → `const` в `ad-markers.js`, точечное отключение `no-control-regex` для проверки ASCII в `tools/lib/utils.js`.
 - **Проверка типов по JSDoc.** TypeScript 7 в devDependencies, `checkJs` включён: `jsconfig.json` для рантайма (background, content, popup, shared) и `tsconfig.tools.json` для `tools/` и генератора описаний, `types/content.d.ts` — дополнения типов. Команды `npm run typecheck` и `npm run check`. Первый прогон дал 24 ошибки в проекте: расставлены касты `HTMLElement` в `domain-cosmetic.js`, `auto-skip.js`, `observer.js`; типизированные геттеры `getInput`/`getButton`/`getImage` в `popup.js`; `NodeListOf<HTMLElement>` в `shared/i18n.js`. Сборка не появилась: файлы остаются `.js`, `tsc --noEmit` только проверяет.
-- **Кнопка «Оставить отзыв» в popup.** Открывает страницу отзывов расширения в Chrome Web Store (`/reviews`) в новой вкладке через `chrome.tabs.create`. Новая строка `leaveReview` добавлена во все 44 словаря popup — теперь по 24 ключа на язык; план `PLAN.md` обновлён, пункт снят.
+- **Кнопка «Оставить отзыв» в popup.** Открывает страницу отзывов расширения в Chrome Web Store (`/reviews`) в новой вкладке через `chrome.tabs.create`. Новая строка `leaveReview` добавлена во все 44 словаря popup; план `PLAN.md` обновлён, пункт снят.
 
 ### Changed
 

@@ -34,6 +34,7 @@ const INCLUDE = [
     "background",
     "content",
     "popup",
+    "pages",
     "shared",
     "rules",
     "_locales",
