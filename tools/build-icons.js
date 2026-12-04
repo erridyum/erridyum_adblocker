@@ -1,15 +1,15 @@
 /* ============================================================
    Нарезка иконок расширения.
 
-   Два исходника:
-   - icon-source.png       — полная иконка (с текстом), для 128 и store
-   - icon-source-small.png — упрощённая (только символ), для 16, 32, 48
+   Два исходника в assets/:
+   - assets/icon-source.png       — полная иконка (с текстом), для 128 и store
+   - assets/icon-source-small.png — упрощённая (только символ), для 16, 32, 48
 
    Размеры:
    - icons/icon16.png       из малого исходника (fallback — полный)
    - icons/icon32.png       из малого исходника (fallback — полный)
    - icons/icon48.png       из малого исходника (fallback — полный)
-   - icons/icon128.png      из icon-source.png
+   - icons/icon128.png      из assets/icon-source.png
 
    Если малого исходника нет или он совпадает с полным, скрипт
    предупреждает и режет 16/32/48 из полного: результат тот же,
@@ -32,9 +32,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.join(__dirname, "..");
 const OUT_DIR = path.join(ROOT, "icons");
+const ASSETS_DIR = path.join(ROOT, "assets");
 
-const SOURCE_FULL = path.join(ROOT, "icon-source.png");
-const SOURCE_SMALL = path.join(ROOT, "icon-source-small.png");
+const SOURCE_FULL = path.join(ASSETS_DIR, "icon-source.png");
+const SOURCE_SMALL = path.join(ASSETS_DIR, "icon-source-small.png");
 
 // 16/32/48 берутся из «упрощённого» исходника, 128 — из полного.
 const SMALL_SIZES = [16, 32, 48];
@@ -68,7 +69,7 @@ async function main() {
         console.warn(`[icons] not found: ${SOURCE_SMALL}, using full source for 16/32/48`);
         smallSource = SOURCE_FULL;
     } else if (sha256(SOURCE_SMALL) === sha256(SOURCE_FULL)) {
-        console.warn("[icons] icon-source-small.png is identical to icon-source.png");
+        console.warn("[icons] assets/icon-source-small.png is identical to assets/icon-source.png");
         console.warn("[icons] 16/32/48 will be cut from the full icon; replace the small source to simplify them");
     }
 

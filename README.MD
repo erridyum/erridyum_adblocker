@@ -82,7 +82,9 @@ jsconfig.json            — проверка типов рантайма (npm r
 tsconfig.tools.json      — проверка типов tools/ и генератора описаний
 types/                   — d.ts: дополнения типов для content scripts
 _locales/                — name/description для 45 локалей (44 языка; pt_BR/pt_PT)
+assets/                  — исходники иконок и social-preview (не в ZIP)
 icons/                   — иконки (генерируются)
+store-assets/            — баннер и скриншоты для CWS (не в ZIP)
 store-descriptions/     — 44 текста Description для CWS (не в ZIP)
 PLAN.md                  — план развития (не в ZIP)
 THIRD-PARTY-NOTICES.md  — лицензии фильтров и флагов (в ZIP)

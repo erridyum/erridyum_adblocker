@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Структура изображений.** Все изображения убраны из корня: исходники иконок и `social-preview.png` — в `assets/`, баннер и скриншоты Chrome Web Store — в `store-assets/`. `tools/build-icons.js` читает `assets/icon-source*.png`.
+
 ## [1.3.0] — 2026-12-04
 
 ### Added
