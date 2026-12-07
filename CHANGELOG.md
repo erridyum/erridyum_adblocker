@@ -9,6 +9,7 @@
 
 ### Changed
 
+- **Описания для Chrome Web Store.** Во все 44 языка добавлены пикер, страница «Мои правила» и раскрытие локально хранимых правил скрытия элементов. Исходники — в `store-descriptions/source/`, тексты пересобраны в `store-descriptions/*.txt`.
 - **Структура изображений.** Все изображения убраны из корня: исходники иконок и `social-preview.png` — в `assets/`, баннер и скриншоты Chrome Web Store — в `store-assets/`. `tools/build-icons.js` читает `assets/icon-source*.png`.
 
 ## [1.3.0] — 2026-12-04
