@@ -86,7 +86,6 @@ assets/                  — исходники иконок и social-preview (
 icons/                   — иконки (генерируются)
 store-assets/            — баннер и скриншоты для CWS (не в ZIP)
 store-descriptions/     — 44 текста Description для CWS (не в ZIP)
-PLAN.md                  — план развития (не в ZIP)
 THIRD-PARTY-NOTICES.md  — лицензии фильтров и флагов (в ZIP)
 
 background/              — service worker

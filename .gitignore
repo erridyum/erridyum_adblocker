@@ -28,6 +28,7 @@ erridyum_adblocker-*.zip
 PROMPT.md
 CONTEXT.md
 CHROMEWEBSTORE.md
+PLAN.md
 
 # Тексты для CWS: генерируются из store-descriptions/source
 store-descriptions/*.txt
