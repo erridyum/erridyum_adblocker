@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="banner.png" alt="erridyum AdBlocker — блокировщик рекламы для Chromium" width="440">
+  <img src="store-assets/banner.png" alt="erridyum AdBlocker — блокировщик рекламы для Chromium" width="440">
 </p>
 
 # erridyum AdBlocker
@@ -12,7 +12,7 @@
 
 - **Сеть.** 27 000 блокирующих правил DNR и 1 034 исключения — режется сам запрос, а не только видимый баннер.
 - **Косметика.** 14 116 общих CSS-селекторов и 29 512 селекторов для 12 510 доменов.
-- **Видео.** Авто-скип рекламы на YouTube, VK Video и RuTube; громкость и скорость после рекламы возвращаются.
+- **Видео.** Авто-скип рекламы на VK Video и RuTube; на YouTube рекламные вставки вырезаются из ответа плеера до показа, включая переходы по сайту.
 - **Пикер.** Кнопка «Заблокировать элемент» в попапе; правила по домену хранятся локально и управляются на отдельной странице.
 - **Языки.** 44 языка интерфейса, выбор языка в настройках попапа.
 - **Приватность.** Данные не собираются, телеметрии нет, списки упакованы в архив.
@@ -60,7 +60,7 @@ npm run build
 - `npm run typecheck` — проверка типов через `tsc --noEmit` по JSDoc-аннотациям. Два профиля: `jsconfig.json` для рантайма (background, content, popup, shared) и `tsconfig.tools.json` для `tools/` и генератора описаний. Ничего не собирает и не пишет.
 - `npm run check` — `lint` и `typecheck` подряд, для проверки перед коммитом.
 - `npm run convert` — конвертирует EasyList и RU AdList в формат DNR (`rules/ads.json`, `rules/exceptions.json`), генерирует `content/cosmetic.css`, `rules/cosmetic-map.json` и `rules/cosmetic-exclude.json`.
-- `npm run icons` — нарезает иконки из `icon-source.png` и `icon-source-small.png` в `icons/` (16/32/48/128 + `store-icon-128`). Если малого исходника нет или он совпадает с полным, 16/32/48 режутся из полного и скрипт предупреждает.
+- `npm run icons` — нарезает иконки из `assets/icon-source.png` и `assets/icon-source-small.png` в `icons/` (16/32/48/128 + `store-icon-128`). Если малого исходника нет или он совпадает с полным, 16/32/48 режутся из полного и скрипт предупреждает.
 - `npm run locales` — генерирует `_locales/<code>/messages.json` для 45 локалей из `shared/locales/descriptions.js`; осиротевшие каталоги удаляет.
 - `npm run descriptions` — генерирует 44 текста `store-descriptions/<code>.txt` для полей Description в CWS.
 - `npm run build` — собирает ZIP для Chrome Web Store через `jszip`. Кладёт ZIP в корень, распакованную сборку — в `dist/`. `icons/icon64.png` и `icons/store-icon-128.png` в ZIP не попадают: рантайм их не использует.
@@ -90,21 +90,26 @@ THIRD-PARTY-NOTICES.md  — лицензии фильтров и флагов (�
 
 background/              — service worker
   service_worker.js      — оркестратор
-  lib/                   — модули SW: cosmetic-injector, cosmetic-map, message-handler
+  lib/                   — модули SW: cosmetic-injector, cosmetic-map, message-handler, youtube-ads
 
 content/                 — content scripts (не ESM, порядок в manifest.json)
   domain-cosmetic.js     — точка входа
+  youtube-page.js        — MAIN-world патч рекламы YouTube (регистрируется динамически)
   cosmetic.css           — генерируется
   cosmetic-manual.css    — ручные правила
-  lib/                   — state, inject-css, spa, ad-markers, observer, auto-skip
+  lib/                   — state, inject-css, spa, ad-markers, observer, auto-skip, picker
 
 popup/                   — popup (ESM)
   popup.html, popup.css, popup.js
   flags/                 — SVG-флаги языков (flag-icons, MIT)
 
+pages/                   — страница «Мои правила» (ESM)
+  rules.html, rules.css, rules.js
+
 shared/                  — общий код
   messages.js            — типы сообщений
   storage.js             — chrome.storage + DNR-синхронизация
+  user-rules.js          — схема правил и миграция старого формата
   i18n.js                — локализация popup (44 языка)
   locales/               — каталог: east.js, central.js, west.js, index.js, descriptions.js
   utils.js               — extractHostname
@@ -127,7 +132,8 @@ tools/                   — Node.js: конвертер, сборка, икон
 - **Исключения косметики (`#@#`).** Отдельный файл `rules/cosmetic-exclude.json` (706 доменов, 872 селектора). Content script вставляет второй `<style>` с `display: revert !important`, который перекрывает скрытие по правилам EasyList.
 - **Whitelist.** Список доменов, где блокировка не работает. Реализован через динамические правила `allowAllRequests` с priority 100. Управляется из popup.
 - **Локализация popup.** 44 языка: 24 языка ЕС, страны бывшего СССР (кроме украинского) и другие национальные языки Европы. Язык выбирается через searchable select с флагами в настройках попапа (`#/settings`) и хранится в `chrome.storage.local`; `name` и `description` в Chrome выбираются по языку браузера через `_locales/`.
-- **Авто-скип видео.** Работает на YouTube (ускорение 16x + mute + клик + оверлей), VK Video (клик по кнопке «Пропустить»), RuTube (клик по кнопке + mute + ускорение рекламного `<video>`).
+- **Авто-скип видео и реклама YouTube.** На YouTube рекламные вставки вырезаются из ответа плеера MAIN-world скриптом (`content/youtube-page.js`, регистрируется на `document_start`): `ytInitialPlayerResponse`, `Response.text`/`body`/`json` и XHR для `/youtubei/v1/player` и `/youtubei/v1/get_watch`, включая вложенный `playerResponse` в SPA-переходах. Глобальный `JSON.parse` не перехватывается, data:-ловушки не трогаются. Авто-скип на YouTube отключён — невыловленная реклама играет как обычно. VK Video — клик по кнопке «Пропустить», RuTube — клик + mute + ускорение рекламного `<video>`.
+- **Пикер.** Кнопка «Заблокировать элемент» включает режим выбора: клик сохраняет устойчивый селектор в `chrome.storage.local` по hostname и сразу скрывает элемент. Правила группируются по домену на странице «Мои правила» — поиск, удаление, сброс домена и очистка всех; лимит — 200 правил на домен.
 - **Text-based hiding.** Скрытие рекламных блоков по текстовым маркерам («реклама», «реклам», «промо», «спонсор»), по структуре (разбитый лейбл Mail.ru) и по стабильным атрибутам рекламных площадок Dzen (`data-new-adtune`, `data-cv3dnq1w-click`). Не скрывает контейнеры с плеером и shadow host'ы.
 
 ## Лимиты Chrome
@@ -143,7 +149,7 @@ tools/                   — Node.js: конвертер, сборка, икон
 - Не поддерживаются модификаторы `$redirect`, `$redirect-rule`, `$rewrite`, `$denyallow`, `$csp`, `$removeparam`, `$replace`, `$header`, `$method`, `$to`, `$from`, `$important`, `$badfilter`, `$match-case`, `$inline-script`, `$inline-font`, `$generichide`, `$elemhide`, `$genericblock`. Правила с ними отбрасываются целиком.
 - Regexp-правила `/regexp/$mods` и regexp-исключения `@@/regexp/$mods` — 1025 штук отсеиваются.
 - Правила вида `||example.com/path` (без `^`, без `$`) теряются.
-- Content scripts не выполняются в iframe (`all_frames` не указан).
+- Обычные content scripts не выполняются в iframe (`all_frames` не указан): косметика там работает через `insertCSS`. Исключение — MAIN-патч YouTube: он регистрируется с `allFrames: true`.
 - Закрытый shadow root (`mode: "closed"`) content script не видит: элементы внутри не обнаруживаются.
 - Расширение не работает на `file://`, `ftp://` и внутренних страницах браузера.
 

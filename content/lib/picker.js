@@ -22,9 +22,13 @@
 
 /* exported startPicker, stopPicker, applyUserRules, initUserRules */
 
+/** Ключ chrome.storage.local, под которым лежат правила по доменам. */
 const USER_RULES_KEY = "userBlockRules";
+/** id элемента <style>, через который применяются пользовательские правила. */
 const USER_RULES_STYLE_ID = "erridyum-user-rules";
+/** Максимум сохранённых правил на один домен. */
 const USER_RULES_LIMIT = 200;
+/** Максимум сегментов :nth-of-type в генерируемом селекторе. */
 const USER_RULES_MAX_DEPTH = 5;
 
 /**
@@ -39,19 +43,26 @@ const USER_RULES_MAX_DEPTH = 5;
  * @typedef {Record<string, UserRule[]>} UserRulesMap
  */
 
-// ⚠️ Тип дублирует shared/messages.js → MSG.POPUP_START_PICKER.
-// Content scripts не поддерживают ESM, поэтому строка задана литералом.
-// При изменении типа — обновить здесь И в shared/messages.js.
+/**
+ * ⚠️ Тип дублирует shared/messages.js → MSG.POPUP_START_PICKER.
+ * Content scripts не поддерживают ESM, поэтому строка задана литералом.
+ * При изменении типа — обновить здесь И в shared/messages.js.
+ */
 const MSG_START_PICKER = "popup→cs:startPicker";
 
-// Хеши CSS-модулей: длинные числа, чистый hex и классы sc-/css-/jsx-.
+/**
+ * Хеши CSS-модулей: длинные числа, чистый hex и классы sc-/css-/jsx-.
+ */
 const CSS_MODULE_HASH_RE = /\d{3,}|^[a-f0-9]{6,}$|^(sc|css|jsx)-/i;
 
-// id целиком из длинного hex — почти всегда автогенерация, а не имя.
-// Проверка не по подстроке: иначе осмысленные id вроде feedback
-// (f, e, e, d, b, a, c — семь hex-символов подряд) отбрасывались бы.
+/**
+ * id целиком из длинного hex — почти всегда автогенерация, а не имя.
+ * Проверка не по подстроке: иначе осмысленные id вроде feedback
+ * (f, e, e, d, b, a, c — семь hex-символов подряд) отбрасывались бы.
+ */
 const LONG_HEX_RE = /^[a-f0-9]{6,}$/i;
 
+/** Теги, которые нельзя блокировать: они задают каркас страницы. */
 const BLOCKED_TAGS = new Set([
     "html",
     "body",
@@ -61,28 +72,55 @@ const BLOCKED_TAGS = new Set([
     "nav"
 ]);
 
-/** @type {HTMLElement|null} */
+/**
+ * Оверлей подсветки; создаётся лениво в ensureOverlay.
+ *
+ * @type {HTMLElement|null}
+ */
 let pickerOverlay = null;
 
-/** @type {HTMLElement|null} */
+/**
+ * Подпись с селектором внутри оверлея.
+ *
+ * @type {HTMLElement|null}
+ */
 let pickerLabel = null;
 
-/** @type {Element|null} */
+/**
+ * Элемент под курсором в режиме выбора.
+ *
+ * @type {Element|null}
+ */
 let pickerTarget = null;
 
-/** @type {Element|null} */
+/**
+ * Элемент, для которого закэширован previewSelector.
+ *
+ * @type {Element|null}
+ */
 let previewTarget = null;
 
-/** @type {string|null} */
+/**
+ * Закэшированный селектор подсветки для previewTarget.
+ *
+ * @type {string|null}
+ */
 let previewSelector = null;
 
+/** Включён ли режим выбора. */
 let pickerActive = false;
+/** Ждём ли DOMContentLoaded, чтобы запустить пикер. */
 let pickerWaitingForBody = false;
+/** Курсор documentElement до включения пикера. */
 let pickerPreviousCursor = "";
+/** Последняя известная координата курсора по X. */
 let lastMouseX = 0;
+/** Последняя известная координата курсора по Y. */
 let lastMouseY = 0;
 
+/** Инициализированы ли подписки на пользовательские правила. */
 let userRulesInitialized = false;
+/** Последний hostname, для которого применены правила. */
 let lastKnownHostname = location.hostname;
 
 // ------------------------------------------------------------
@@ -209,8 +247,11 @@ function denyPicker(el) {
 // ------------------------------------------------------------
 
 /**
- * @param {Element} el
- * @returns {boolean}
+ * Проверяет, можно ли заблокировать элемент: это не оверлей пикера,
+ * не структурный тег, без shadow root и без плеера внутри.
+ *
+ * @param {Element} el - элемент под курсором
+ * @returns {boolean} true, если элемент можно выбрать
  */
 function isPickerSelectable(el) {
     if (!(el instanceof Element)) return false;
@@ -418,7 +459,12 @@ function updatePickerFromPoint() {
     paintPicker(el, selector, selector !== null);
 }
 
-/** @param {MouseEvent} event */
+/**
+ * Запоминает позицию курсора и обновляет подсветку.
+ *
+ * @param {MouseEvent} event - событие mousemove
+ * @returns {void}
+ */
 function onPickerMouseMove(event) {
     if (!pickerActive) return;
     lastMouseX = event.clientX;
@@ -426,6 +472,11 @@ function onPickerMouseMove(event) {
     updatePickerFromPoint();
 }
 
+/**
+ * Пересчитывает подсветку после прокрутки страницы.
+ *
+ * @returns {void}
+ */
 function onPickerScroll() {
     if (!pickerActive) return;
     updatePickerFromPoint();
@@ -467,7 +518,12 @@ function onPickerClick(event) {
     void saveAndHide(target, selector);
 }
 
-/** @param {KeyboardEvent} event */
+/**
+ * Выходит из режима выбора по Escape.
+ *
+ * @param {KeyboardEvent} event - событие keydown
+ * @returns {void}
+ */
 function onPickerKeyDown(event) {
     if (!pickerActive || event.key !== "Escape") return;
 
@@ -626,7 +682,9 @@ function normalizeRulesMap(value) {
 }
 
 /**
- * @returns {Promise<UserRulesMap>}
+ * Читает сохранённые правила из chrome.storage.local.
+ *
+ * @returns {Promise<UserRulesMap>} карта правил по доменам
  */
 async function readUserRulesMap() {
     const data = await chrome.storage.local.get(USER_RULES_KEY);
@@ -634,7 +692,9 @@ async function readUserRulesMap() {
 }
 
 /**
- * @param {UserRulesMap} map
+ * Записывает карту правил в chrome.storage.local.
+ *
+ * @param {UserRulesMap} map - карта правил по доменам
  * @returns {Promise<void>}
  */
 async function saveUserRulesMap(map) {

@@ -18,22 +18,33 @@
 
 import { getEnabled, isWhitelisted } from "../../shared/storage.js";
 
-// Файлы CSS, которые вставляем на каждую страницу.
-// cosmetic.css — автогенерированный конвертером.
-// cosmetic-manual.css — ручные правила (правим руками).
+/**
+ * CSS-файлы, которые вставляются на каждую страницу.
+ * cosmetic.css — автогенерированный конвертером,
+ * cosmetic-manual.css — ручные правила.
+ */
 const COSMETIC_CSS = [
     "content/cosmetic.css",
     "content/cosmetic-manual.css"
 ];
 
+/** Регэксп хостов mail.ru, включая поддомены. */
 const MAIL_RU_HOST_RE = /(^|\.)mail\.ru$/;
 
-// Косметика, привязанная к конкретным сайтам.
-//
-// Эти селекторы нельзя держать в cosmetic-manual.css: файл вставляется
-// на всех страницах, а [isfullscreen="true"] и [id^="ra_"] слишком
-// широкие — на чужом сайте могут скрыть интерфейс. Проверяем hostname
-// и вставляем отдельным insertCSS (target без frameIds — все фреймы).
+/**
+ * Хосты Яндекса: yandex.ru, yandex.com, yandex.com.tr, yandex.co.il и т.д.
+ */
+const YANDEX_HOST_RE = /(^|\.)yandex\.[a-z.]+$/;
+
+/**
+ * Косметика, привязанная к конкретным сайтам.
+ *
+ * Эти селекторы нельзя держать в cosmetic-manual.css: файл вставляется
+ * на всех страницах, а [isfullscreen="true"] и [id^="ra_"] слишком широкие —
+ * на чужом сайте могут скрыть интерфейс. Для каждого элемента проверяем
+ * hostname его регэкспом test и вставляем CSS отдельным insertCSS
+ * (target без frameIds — все фреймы).
+ */
 const SITE_CSS = [
     {
         test: MAIL_RU_HOST_RE,
@@ -51,15 +62,48 @@ const SITE_CSS = [
             // а data-promo-id и колонка width: 240px стабильны. Правило
             // применяется и к iframe: site CSS вставляется в подфреймы
             // отдельным вызовом.
-            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"]) { display: none !important; }'
+            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"]) { display: none !important; }',
+            // Промо-уведомления Mail.ru: стек mini-notify-stack с карточкой
+            // DivKit и подписью «Реклама. ООО ВК…». У промо id начинается
+            // с wsconf-, а картинка закрытия лежит в /static/octavius/
+            // (домен рекламного сервера). Сервисные уведомления в этом
+            // стеке идут без этих признаков и остаются видны.
+            'div.mini-notify-stack[id^="wsconf-"] { display: none !important; }',
+            'div.mini-notify-stack:has(img[src*="/static/octavius/"]) { display: none !important; }'
         ].join("\n")
     },
     {
         test: /(^|\.)rutube\.ru$/,
         css: '[id^="ra_"] { display: none !important; }'
+    },
+    {
+        // Рекламные блоки на выдаче Яндекса. У каждой рекламной ссылки
+        // путь /search/_sttc/ — счётчик кликов; у органических
+        // результатов его нет. Атрибуты разметки (data-u8ogozq*) Яндекс
+        // генерирует и меняет, а путь счётчика стабилен. :has по href
+        // слишком широкий для cosmetic-manual.css — держим здесь.
+        test: YANDEX_HOST_RE,
+        css: [
+            'li:has(a[href*="/search/_sttc/"]) { display: none !important; }',
+            // Промо «Отключить рекламу» в правой колонке: кнопка ведёт
+            // на 360.yandex.ru/premium-plans. Классы блока — хеши, а у
+            // кнопки сохраняется префикс DisableAdsButton; :has по прямым
+            // потомкам не поднимается к обёрткам страницы.
+            'div:has(> div > a[class*="DisableAdsButton"]) { display: none !important; }',
+            'div:has(> a[class*="DisableAdsButton"]) { display: none !important; }'
+        ].join("\n")
     }
 ];
 
+/**
+ * Собирает site CSS, подходящий под URL страницы.
+ *
+ * Разбирает hostname через new URL, проверяет каждый элемент SITE_CSS
+ * его регэкспом и склеивает подходящие CSS-блоки переводом строки.
+ *
+ * @param {string} url - URL страницы или фрейма
+ * @returns {string} склеенный CSS или пустая строка, если правил нет
+ */
 function siteCssFor(url) {
     let hostname;
     try {
@@ -74,14 +118,25 @@ function siteCssFor(url) {
         .join("\n");
 }
 
-// Хосты, на которых insertCSS падает.
-// Chrome Web Store и Google extensions gallery запрещают
-// выполнение любых скриптов/стилей на своих страницах.
+/**
+ * Хосты, на которых insertCSS падает.
+ * Chrome Web Store и Google extensions gallery запрещают
+ * выполнение любых скриптов и стилей на своих страницах.
+ */
 const FORBIDDEN_HOSTS = [
     "chrome.google.com",
     "chromewebstore.google.com"
 ];
 
+/**
+ * Проверяет, находится ли URL на хосте, где insertCSS запрещён.
+ *
+ * Некорректный URL считается разрешённым: вернуть false безопаснее,
+ * чем упасть на разборе адреса.
+ *
+ * @param {string} url - URL страницы
+ * @returns {boolean} true, если hostname входит в FORBIDDEN_HOSTS
+ */
 function isForbiddenHost(url) {
     try {
         const hostname = new URL(url).hostname;
@@ -108,7 +163,8 @@ function isForbiddenHost(url) {
  * 3. Content scripts (content/*.js) в iframe НЕ работают: в manifest.json
  *    нет all_frames. Поэтому в iframe работает только CSS.
  *
- * @param {Object} details - объект события от chrome.webNavigation
+ * @param {chrome.webNavigation.WebNavigationTransitionCallbackDetails} details - событие onCommitted с полями url, tabId и frameId
+ * @returns {Promise<void>} завершается после вставки CSS
  */
 export async function handleCommitted(details) {
     // Chrome Web Store / extensions gallery — пропускаем.
@@ -144,6 +200,12 @@ export async function handleCommitted(details) {
     }
 }
 
+/**
+ * Проверяет, принадлежит ли URL домену mail.ru (включая поддомены).
+ *
+ * @param {string} url - URL страницы или фрейма
+ * @returns {boolean} true, если hostname матчится MAIL_RU_HOST_RE
+ */
 function isMailRuUrl(url) {
     try {
         return MAIL_RU_HOST_RE.test(new URL(url).hostname);
@@ -158,7 +220,8 @@ function isMailRuUrl(url) {
  * iframe может быть кросс-доменным (рекламный виджет), но правила нужны
  * именно на странице mail.ru, поэтому ориентируемся на URL main_frame.
  *
- * @param {Object} details - объект события chrome.webNavigation.onCommitted
+ * @param {chrome.webNavigation.WebNavigationTransitionCallbackDetails} details - событие onCommitted подфрейма
+ * @returns {Promise<void>} завершается после попытки вставки CSS
  */
 async function injectSubframeSiteCss(details) {
     try {

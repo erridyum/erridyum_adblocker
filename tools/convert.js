@@ -43,15 +43,35 @@ import {
 import { applyQuotas } from "./lib/limiter.js";
 import { writeJson, writeCss } from "./lib/writer.js";
 
-// Защита от «пустого» прогона: если списки не скачаны или обрезаны,
-// конвертер раньше молча писал пустые rules/*.json, и сборка
-// упаковывала расширение без правил.
+/**
+ * Минимум строк во входных списках. Защита от «пустого» прогона: если
+ * списки не скачаны или обрезаны, конвертер раньше молча писал пустые
+ * rules/*.json, и сборка упаковывала расширение без правил.
+ */
 const MIN_INPUT_LINES = 10_000;
+
+/** Минимум блокирующих правил, которые разрешено записать в rules/ads.json. */
 const MIN_BLOCKING_RULES = 1_000;
+
+/** Минимум allow-правил, которые разрешено записать в rules/exceptions.json. */
 const MIN_ALLOW_RULES = 100;
+
+/** Минимум доменов в rules/cosmetic-map.json. */
 const MIN_COSMETIC_DOMAINS = 1_000;
+
+/** Минимум байт в content/cosmetic.css. */
 const MIN_CSS_BYTES = 100_000;
 
+/**
+ * Точка входа конвертера: читает списки и пишет rules/ и content/cosmetic.css.
+ *
+ * Последовательно вызывает модули tools/lib: reader → classifier →
+ * network/exceptions/cosmetic → limiter → writer. Бросает Error, если
+ * входных строк или результатов слишком мало (защита от пустого прогона);
+ * файлы пишутся только после всех проверок.
+ *
+ * @returns {void} ничего не возвращает; при ошибке бросает Error
+ */
 function main() {
     // 1. Читаем все списки
     const allLines = readAllLists(INPUT_FILES);

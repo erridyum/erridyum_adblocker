@@ -7,8 +7,33 @@
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-26
+
+### Added
+
+- **Реклама YouTube без показа, включая переходы по сайту.** MAIN-world скрипт `content/youtube-page.js` регистрируется динамически из `background/lib/youtube-ads.js` (`chrome.scripting.registerContentScripts`, `world: "MAIN"`, `runAt: "document_start"`, все фреймы) для youtube.com и youtube-nocookie.com. Скрипт убирает `adPlacements`, `playerAds`, `adSlots`, `adBreakHeartbeatParams` из `ytInitialPlayerResponse` (setter), а также из `Response.prototype.text`/`body`/`json` и XHR `responseText`/`response` только для URL `/youtubei/v1/player` и `/youtubei/v1/get_watch`. Ответ SPA-перехода `get_watch` приходит массивом, плеер лежит в `[i].playerResponse`, поэтому чистятся и вложенные обёртки; `Response` не пересобирается, поток `body` буферизуется, `clone()` сбрасывает кэш потока. Глобальный `JSON.parse` не перехватывается: data:-ловушки YouTube, в том числе с полной формой ответа плеера, не трогаются. При `enabled: false` регистрация снимается, хосты из белого списка — в `excludeMatches`. Авто-скип YouTube отключён: если реклама не поймана, она идёт как обычно. Разрешения и `minimum_chrome_version` не менялись.
+
+### Fixed
+
+- **Яндекс: промо «Отключить рекламу».** Блок в правой колонке со ссылкой на `360.yandex.ru/premium-plans` скрывается host-scoped правилом по префиксу класса кнопки `DisableAdsButton`; структура `div > div > a` в `:has()` не даёт правилу подняться к обёрткам страницы.
+
 ### Changed
 
+- **YouTube: авто-скип отключён.** Убраны ускорение 16x, оверлей «Пропуск рекламы…», observer на `ad-showing` и связанные хелперы в `content/lib/auto-skip.js`. Остались VK Video (клик по «Пропустить») и RuTube (клик + mute/ускорение). Если YouTube-патч не поймал рекламу, она играет как обычная, с паузой.
+
+## [1.3.1] — 2026-12-10
+
+### Fixed
+
+- **Яндекс.Поиск: блок «Может заинтересовать».** Нативный блок РСЯ (`data-u8ogozq-name="adv_unisearch"`, `data-u8ogozq-subtype="rsya_organic"`) скрывается правилами в `content/cosmetic-manual.css`. Атрибуты разметки генерируются, поэтому в `SITE_CSS` добавлено запасное host-scoped правило `li:has(a[href*="/search/_sttc/"])` — по счётчику переходов рекламных ссылок.
+- **Mail.ru: промо-уведомления.** Стек `mini-notify-stack` с карточкой DivKit и подписью «Реклама. ООО ВК…» скрывается по `id^="wsconf-"` и по картинке из `/static/octavius/`; сервисные уведомления без этих признаков остаются.
+- **Разбитый лейбл «Реклама».** Латинские гомоглифы (`a`, `c`, `e`, `k`, `m`, `o`, `p`, `x`, `y`, `ĸ`) переводятся в кириллицу перед проверкой, а перемешанные буквы («aPeaлĸePĸлaмa») распознаются по набору: короткий текст из 3+ кусков, все буквы из «реклама». Для таких лейблов контейнер ищется по ближайшему предку с креативом (canvas/video/img ≥ 100×80) и текстом ≤ 600 символов, поэтому скрывается вся карточка, а не только заголовок.
+- **README: шапка и структура.** Баннер снова открывается — путь `store-assets/banner.png`; в структуру добавлены `pages/`, `content/lib/picker.js` и `shared/user-rules.js`, пути иконок — `assets/icon-source*.png`.
+
+### Changed
+
+- **JSDoc у каждой функции.** Все 220 функций и переменные уровня модуля получили описания на русском с `@param`/`@returns`; для протокола сообщений добавлены `@typedef` `RuntimeMessage`, `UrlMessage`, `SendResponse`. Поведение не изменилось.
+- **Документация.** Сверены счётчики строк и список сообщений (7 типов), обновлены раздел про `SITE_CSS` (Mail.ru, RuTube, выдача Яндекса) и таблица скриншотов CWS.
 - **Описания для Chrome Web Store.** Во все 44 языка добавлены пикер, страница «Мои правила» и раскрытие локально хранимых правил скрытия элементов. Исходники — в `store-descriptions/source/`, тексты пересобраны в `store-descriptions/*.txt`.
 - **Структура изображений.** Все изображения убраны из корня: исходники иконок и `social-preview.png` — в `assets/`, баннер и скриншоты Chrome Web Store — в `store-assets/`. `tools/build-icons.js` читает `assets/icon-source*.png`.
 

@@ -11,6 +11,12 @@
 
 /* exported state */
 
+/**
+ * Общий объект content-скриптов: селекторы и URL, для которого они получены.
+ * Обновляется в inject-css.js при загрузке и при смене URL в SPA.
+ *
+ * @type {{ currentSelectors: string[], currentUrl: string }}
+ */
 const state = {
     currentSelectors: [],
     currentUrl: "",

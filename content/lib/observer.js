@@ -26,6 +26,13 @@
 
 /* exported startObserver */
 
+/**
+ * Запускает MutationObserver: применяет domain-селекторы к добавленным
+ * узлам и проверяет их на текстовые маркеры рекламы.
+ * Вызывается один раз при старте content script.
+ *
+ * @returns {void}
+ */
 function startObserver() {
     const observer = new MutationObserver((mutations) => {
         // combinedSelector пересчитывается один раз на батч мутаций:
@@ -101,10 +108,13 @@ function startObserver() {
     console.log("[erridyum_adblocker] MutationObserver started");
 }
 
-// ------------------------------------------------------------
-// Проверка узла на текстовые маркеры рекламы.
-// Использует hideAdInElement из ad-markers.js.
-// ------------------------------------------------------------
+/**
+ * Прогоняет узел и его потомков через hideAdInElement:
+ * добавленный блок может оказаться рекламой по текстовому маркеру.
+ *
+ * @param {Element} node — корень добавленного поддерева
+ * @returns {void}
+ */
 function checkNodeForMarkers(node) {
     if (typeof hideAdInElement === "undefined") return;
     if (!node || !node.querySelectorAll) return;

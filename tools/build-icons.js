@@ -28,22 +28,51 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
+/** Абсолютный путь к текущему файлу (tools/build-icons.js). */
 const __filename = fileURLToPath(import.meta.url);
+
+/** Абсолютный путь к папке tools/. */
 const __dirname = path.dirname(__filename);
+
+/** Абсолютный путь к корню проекта. */
 const ROOT = path.join(__dirname, "..");
+
+/** Абсолютный путь к папке icons/ с готовыми иконками. */
 const OUT_DIR = path.join(ROOT, "icons");
+
+/** Абсолютный путь к папке assets/ с исходниками. */
 const ASSETS_DIR = path.join(ROOT, "assets");
 
+/** Полный исходник иконки (с текстом) — для 128 и store-иконки. */
 const SOURCE_FULL = path.join(ASSETS_DIR, "icon-source.png");
+
+/** Упрощённый исходник (только символ) — для 16, 32 и 48. */
 const SOURCE_SMALL = path.join(ASSETS_DIR, "icon-source-small.png");
 
-// 16/32/48 берутся из «упрощённого» исходника, 128 — из полного.
+/** Размеры, которые режутся из упрощённого исходника (128 — из полного). */
 const SMALL_SIZES = [16, 32, 48];
 
+/**
+ * Считает SHA-256 хеш файла.
+ *
+ * @param {string} file - абсолютный путь к файлу
+ * @returns {string} хеш в hex-представлении
+ */
 function sha256(file) {
     return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 
+/**
+ * Ресайзит изображение до квадрата size×size и сохраняет его в PNG.
+ *
+ * Использует sharp: картинка вписывается в квадрат (fit: contain),
+ * свободное место заполняется прозрачным фоном.
+ *
+ * @param {string} source - абсолютный путь к исходному изображению
+ * @param {number} size - сторона квадрата в пикселях
+ * @param {string} outPath - абсолютный путь для сохранения PNG
+ * @returns {Promise<void>} завершается после записи файла
+ */
 async function resizeTo(source, size, outPath) {
     await sharp(source)
         .resize(size, size, {
@@ -54,6 +83,15 @@ async function resizeTo(source, size, outPath) {
         .toFile(outPath);
 }
 
+/**
+ * Точка входа: нарезает иконки расширения и иконку для Chrome Web Store.
+ *
+ * Читает исходники из assets/, пишет PNG в icons/. Если полного исходника
+ * нет — завершает процесс с кодом 1; если нет малого — режет 16/32/48
+ * из полного с предупреждением.
+ *
+ * @returns {Promise<void>} завершается после генерации всех иконок
+ */
 async function main() {
     if (!fs.existsSync(SOURCE_FULL)) {
         console.error(`[icons] not found: ${SOURCE_FULL}`);

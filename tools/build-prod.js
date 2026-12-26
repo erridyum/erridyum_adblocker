@@ -16,18 +16,25 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
 
+/** Абсолютный путь к текущему файлу (tools/build-prod.js). */
 const __filename = fileURLToPath(import.meta.url);
+
+/** Абсолютный путь к папке tools/. */
 const __dirname = path.dirname(__filename);
+
+/** Абсолютный путь к корню проекта. */
 const ROOT = path.join(__dirname, "..");
+
+/** Абсолютный путь к папке dist/ с распакованной сборкой. */
 const DIST = path.join(ROOT, "dist");
 
-// Что включаем в сборку.
-// Это папки и файлы, которые Chrome реально читает.
-// Всё остальное (lists, tools, store-descriptions, node_modules) — dev-мусор.
-// THIRD-PARTY-NOTICES.md кладём в ZIP: это атрибуция EasyList и AdGuard,
-// из которых конвертируются rules/*.json.
-// LICENSE кладём в ZIP: MIT требует, чтобы текст лицензии и копирайт
-// ехали вместе с каждой копией кода.
+/**
+ * Что включаем в сборку: папки и файлы, которые Chrome реально читает.
+ * Всё остальное (lists, tools, store-descriptions, node_modules) — dev-мусор.
+ * THIRD-PARTY-NOTICES.md кладём в ZIP: это атрибуция EasyList и AdGuard,
+ * из которых конвертируются rules/*.json. LICENSE кладём в ZIP: MIT требует,
+ * чтобы текст лицензии и копирайт ехали вместе с каждой копией кода.
+ */
 const INCLUDE = [
     "manifest.json",
     "icons",
@@ -42,12 +49,13 @@ const INCLUDE = [
     "LICENSE"
 ];
 
-// Что ОБЯЗАТЕЛЬНО должно существовать до сборки.
-// Если чего-то нет — build падает с ошибкой, а не собирает
-// нерабочий ZIP.
-//
-// icons/* и rules/* генерируются командами npm run icons и npm run convert.
-// content/cosmetic.css генерируется npm run convert.
+/**
+ * Что обязательно должно существовать до сборки.
+ * Если чего-то нет — build падает с ошибкой, а не собирает нерабочий ZIP.
+ *
+ * icons/* и rules/* генерируются командами npm run icons и npm run convert.
+ * content/cosmetic.css генерируется npm run convert.
+ */
 const REQUIRED_FILES = [
     "manifest.json",
     "icons/icon16.png",
@@ -64,26 +72,44 @@ const REQUIRED_FILES = [
     "LICENSE"
 ];
 
-// Что не нужно в ZIP, хотя лежит в копируемых папках.
-// icon64.png нигде не указан в манифесте, store-icon-128.png нужен
-// только для загрузки в CWS и не используется рантаймом.
+/**
+ * Что не нужно в ZIP, хотя лежит в копируемых папках.
+ * icon64.png нигде не указан в манифесте, store-icon-128.png нужен
+ * только для загрузки в CWS и не используется рантаймом.
+ */
 const EXCLUDE_FROM_DIST = new Set([
     "icons/icon64.png",
     "icons/store-icon-128.png"
 ]);
 
-// Минимальные объёмы артефактов: защита от сборки «пустого» расширения.
-// Свежий клон без lists/ даёт пустые rules/*.json и пустой cosmetic.css,
-// но проверка существования файлов это пропускает.
+/**
+ * Минимальное число блокирующих правил в rules/ads.json: защита от сборки
+ * «пустого» расширения. Свежий клон без lists/ даёт пустые rules/*.json,
+ * но проверка существования файлов это пропускает.
+ */
 const MIN_BLOCKING_RULES = 1000;
+
+/** Минимальное число allow-правил в rules/exceptions.json. */
 const MIN_ALLOW_RULES = 100;
+
+/** Минимальное число доменов в rules/cosmetic-map.json. */
 const MIN_COSMETIC_DOMAINS = 1000;
+
+/** Минимальный размер content/cosmetic.css в байтах. */
 const MIN_COSMETIC_CSS_BYTES = 100_000;
 
 // ------------------------------------------------------------
 // Проверка обязательных файлов
 // ------------------------------------------------------------
 
+/**
+ * Проверяет, что все файлы из REQUIRED_FILES существуют.
+ *
+ * При отсутствии хотя бы одного печатает список и завершает процесс
+ * с кодом 1 через process.exit, чтобы не собирать нерабочий ZIP.
+ *
+ * @returns {void} ничего не возвращает; при ошибке завершает процесс
+ */
 function checkRequiredFiles() {
     const missing = [];
     for (const file of REQUIRED_FILES) {
@@ -107,10 +133,24 @@ function checkRequiredFiles() {
 // Проверки версии и содержимого артефактов
 // ------------------------------------------------------------
 
+/**
+ * Читает и парсит JSON-файл относительно корня проекта.
+ *
+ * @param {string} file - путь относительно корня (например, "package.json")
+ * @returns {any} распарсенное содержимое файла (структура зависит от файла)
+ */
 function readJson(file) {
     return JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"));
 }
 
+/**
+ * Сверяет версию из manifest.json с package.json и package-lock.json.
+ *
+ * При расхождении печатает список проблем и завершает процесс с кодом 1.
+ *
+ * @param {string} manifestVersion - версия из manifest.json
+ * @returns {void} ничего не возвращает; при ошибке завершает процесс
+ */
 function checkVersions(manifestVersion) {
     const pkg = readJson("package.json");
     const lock = readJson("package-lock.json");
@@ -140,6 +180,15 @@ function checkVersions(manifestVersion) {
     console.log(`[build] version ${manifestVersion} matches package files`);
 }
 
+/**
+ * Проверяет, что сгенерированные артефакты не пустые и не обрезаны.
+ *
+ * Читает rules/ads.json, rules/exceptions.json, rules/cosmetic-map.json
+ * и content/cosmetic.css, сравнивает их объём с порогами MIN_* и при
+ * нарушении завершает процесс с кодом 1.
+ *
+ * @returns {void} ничего не возвращает; при ошибке завершает процесс
+ */
 function checkArtifacts() {
     const ads = readJson("rules/ads.json");
     const exceptions = readJson("rules/exceptions.json");
@@ -184,11 +233,21 @@ function checkArtifacts() {
 // Утилиты
 // ------------------------------------------------------------
 
+/**
+ * Читает manifest.json из корня проекта.
+ *
+ * @returns {any} распарсенный манифест (используется поле version)
+ */
 function readManifest() {
     const manifestPath = path.join(ROOT, "manifest.json");
     return JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 }
 
+/**
+ * Пересоздаёт папку dist/: удаляет старую сборку и создаёт пустую.
+ *
+ * @returns {void} ничего не возвращает
+ */
 function cleanDist() {
     if (fs.existsSync(DIST)) {
         fs.rmSync(DIST, { recursive: true, force: true });
@@ -196,6 +255,14 @@ function cleanDist() {
     fs.mkdirSync(DIST, { recursive: true });
 }
 
+/**
+ * Рекурсивно копирует файл или папку в dist/, пропуская EXCLUDE_FROM_DIST.
+ *
+ * @param {string} src - абсолютный путь к источнику
+ * @param {string} dest - абсолютный путь назначения
+ * @param {string} relPath - путь относительно корня для проверки исключений
+ * @returns {void} ничего не возвращает
+ */
 function copyRecursive(src, dest, relPath) {
     const stat = fs.statSync(src);
     if (stat.isDirectory()) {
@@ -217,6 +284,11 @@ function copyRecursive(src, dest, relPath) {
 // Основные шаги
 // ------------------------------------------------------------
 
+/**
+ * Копирует всё из INCLUDE в dist/, пропуская отсутствующие элементы.
+ *
+ * @returns {void} ничего не возвращает
+ */
 function copyFiles() {
     console.log("[build] copying files to dist/");
 
@@ -234,6 +306,13 @@ function copyFiles() {
     }
 }
 
+/**
+ * Рекурсивно добавляет содержимое папки в JSZip-архив.
+ *
+ * @param {string} folderPath - абсолютный путь к папке на диске
+ * @param {JSZip} zipFolder - папка внутри архива, куда складывать файлы
+ * @returns {void} ничего не возвращает
+ */
 function addFolderToZip(folderPath, zipFolder) {
     for (const entry of fs.readdirSync(folderPath)) {
         const fullPath = path.join(folderPath, entry);
@@ -248,6 +327,15 @@ function addFolderToZip(folderPath, zipFolder) {
     }
 }
 
+/**
+ * Упаковывает dist/ в ZIP-архив в корне проекта.
+ *
+ * Использует JSZip с DEFLATE (уровень 9) и пишет архив
+ * erridyum_adblocker-<version>.zip рядом с manifest.json.
+ *
+ * @param {string} version - версия из manifest.json для имени архива
+ * @returns {Promise<void>} завершается после записи ZIP-файла
+ */
 async function packZip(version) {
     const zipName = `erridyum_adblocker-${version}.zip`;
     const zipPath = path.join(ROOT, zipName);
@@ -273,6 +361,14 @@ async function packZip(version) {
 // main
 // ------------------------------------------------------------
 
+/**
+ * Точка входа сборки: проверки, копирование в dist/ и упаковка в ZIP.
+ *
+ * Читает manifest.json, проверяет версии и артефакты, затем пересоздаёт
+ * dist/, копирует туда INCLUDE и упаковывает результат.
+ *
+ * @returns {Promise<void>} завершается после создания ZIP
+ */
 async function main() {
     checkRequiredFiles();
 

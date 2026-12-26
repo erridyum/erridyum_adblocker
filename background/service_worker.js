@@ -11,6 +11,7 @@
    - вставка CSS            → background/lib/cosmetic-injector.js
    - загрузка карты          → background/lib/cosmetic-map.js
    - обработка сообщений     → background/lib/message-handler.js
+   - патч рекламы YouTube    → background/lib/youtube-ads.js
 
    ВАЖНО про syncDnrState:
    - вызываем один раз при старте
@@ -27,6 +28,7 @@
 import { syncDnrState } from "../shared/storage.js";
 import { handleCommitted } from "./lib/cosmetic-injector.js";
 import { registerMessageHandler } from "./lib/message-handler.js";
+import { registerYoutubeAdBlock } from "./lib/youtube-ads.js";
 
 console.log("[erridyum_adblocker] service worker started");
 
@@ -71,3 +73,11 @@ chrome.webNavigation.onCommitted.addListener(
 // 4. Обработчик сообщений
 // ------------------------------------------------------------
 registerMessageHandler();
+
+// ------------------------------------------------------------
+// 5. Патч рекламы YouTube (MAIN-мир, document_start)
+//
+// Динамически регистрирует content/youtube-page.js: из ответа плеера
+// вырезаются рекламные поля. Авто-скип YouTube отключён.
+// ------------------------------------------------------------
+registerYoutubeAdBlock();

@@ -4,20 +4,39 @@ import {
     writeUserRulesMap
 } from "../shared/user-rules.js";
 
-/** @type {import("../shared/user-rules.js").UserRulesMap} */
+/**
+ * Карта правил: домен → список скрытых элементов.
+ * @type {import("../shared/user-rules.js").UserRulesMap}
+ */
 let rulesMap = {};
+
+/** Код языка, применённый на странице правил. */
 let currentLanguage = "en";
+
+/** Текущая поисковая строка. */
 let query = "";
 
+/** Контейнер, в который рендерятся группы правил. */
 const root = /** @type {HTMLElement} */ (document.getElementById("rules-root"));
+
+/** Заглушка для пустого списка правил. */
 const empty = /** @type {HTMLElement} */ (document.getElementById("rules-empty"));
+
+/** Счётчик общего числа правил. */
 const totalCount = /** @type {HTMLElement} */ (document.getElementById("total-count"));
+
+/** Кнопка очистки всех правил. */
 const clearAll = /** @type {HTMLButtonElement} */ (document.getElementById("clear-all"));
+
+/** Поле поиска по правилам. */
 const search = /** @type {HTMLInputElement} */ (document.getElementById("rules-search"));
 
 /**
- * @param {number|null} createdAt
- * @returns {string}
+ * Форматирует дату создания правила под текущий язык страницы.
+ * Для старых правил без даты возвращает прочерк.
+ *
+ * @param {number|null} createdAt - метка времени создания или null
+ * @returns {string} дата в локали страницы или «—»
  */
 function formatDate(createdAt) {
     if (createdAt === null) return "—";
@@ -34,10 +53,13 @@ function formatDate(createdAt) {
 }
 
 /**
- * @param {string} domain
- * @param {import("../shared/user-rules.js").UserRule} rule
- * @param {string} normalizedQuery
- * @returns {boolean}
+ * Проверяет, подходит ли правило под поисковый запрос: ищет по
+ * домену, селектору, подписи и тексту элемента.
+ *
+ * @param {string} domain - домен группы
+ * @param {import("../shared/user-rules.js").UserRule} rule - проверяемое правило
+ * @param {string} normalizedQuery - запрос в нижнем регистре
+ * @returns {boolean} true, если правило нужно показывать
  */
 function matchesRule(domain, rule, normalizedQuery) {
     if (!normalizedQuery) return true;
@@ -47,9 +69,12 @@ function matchesRule(domain, rule, normalizedQuery) {
 }
 
 /**
- * @param {string} domain
- * @param {import("../shared/user-rules.js").UserRule[]} rules
- * @returns {HTMLElement}
+ * Создаёт секцию группы: заголовок с доменом, счётчик правил,
+ * кнопку сброса группы и строки правил.
+ *
+ * @param {string} domain - домен группы
+ * @param {import("../shared/user-rules.js").UserRule[]} rules - правила домена
+ * @returns {HTMLElement} готовая секция для вставки в список
  */
 function renderGroup(domain, rules) {
     const section = document.createElement("section");
@@ -89,9 +114,11 @@ function renderGroup(domain, rules) {
 }
 
 /**
- * @param {string} domain
- * @param {import("../shared/user-rules.js").UserRule} rule
- * @returns {HTMLElement}
+ * Создаёт строку правила: подпись, селектор, дату и кнопку удаления.
+ *
+ * @param {string} domain - домен, которому принадлежит правило
+ * @param {import("../shared/user-rules.js").UserRule} rule - отображаемое правило
+ * @returns {HTMLElement} готовая строка правила
  */
 function renderRule(domain, rule) {
     const row = document.createElement("div");
@@ -137,6 +164,13 @@ function renderRule(domain, rule) {
     return row;
 }
 
+/**
+ * Перерисовывает страницу целиком: считает общее число правил,
+ * группирует их по доменам с учётом поиска и показывает заглушку,
+ * если правил нет или ничего не найдено.
+ *
+ * @returns {void}
+ */
 function render() {
     const domains = Object.keys(rulesMap).sort((a, b) => a.localeCompare(b));
     const normalizedQuery = query.toLowerCase();
@@ -179,6 +213,12 @@ function render() {
     }
 }
 
+/**
+ * Читает правила из chrome.storage.local и перерисовывает страницу.
+ * При ошибке чтения работает с пустой картой.
+ *
+ * @returns {Promise<void>}
+ */
 async function loadRules() {
     try {
         rulesMap = await readUserRulesMap();
@@ -190,8 +230,12 @@ async function loadRules() {
 }
 
 /**
- * @param {string} domain
- * @param {string} selector
+ * Удаляет правило по селектору, сохраняет карту и перерисовывает
+ * страницу. Домен без оставшихся правил удаляется из карты.
+ *
+ * @param {string} domain - домен правила
+ * @param {string} selector - CSS-селектор удаляемого правила
+ * @returns {Promise<void>}
  */
 async function deleteRule(domain, selector) {
     try {
@@ -215,7 +259,11 @@ async function deleteRule(domain, selector) {
 }
 
 /**
- * @param {string} domain
+ * Удаляет все правила домена после подтверждения пользователя,
+ * сохраняет карту и перерисовывает страницу.
+ *
+ * @param {string} domain - домен, правила которого удаляются
+ * @returns {Promise<void>}
  */
 async function resetDomain(domain) {
     if (!window.confirm(`${t("resetRules")} ${domain}?`)) return;
@@ -231,6 +279,12 @@ async function resetDomain(domain) {
     }
 }
 
+/**
+ * Очищает все свои правила после подтверждения пользователя
+ * и перерисовывает страницу.
+ *
+ * @returns {Promise<void>}
+ */
 async function clearAllRules() {
     if (!window.confirm(`${t("clearAllRules")}?`)) return;
 
@@ -243,6 +297,12 @@ async function clearAllRules() {
     }
 }
 
+/**
+ * Читает язык из storage, применяет его к разметке и заголовку
+ * вкладки.
+ *
+ * @returns {Promise<void>}
+ */
 async function refreshLanguage() {
     currentLanguage = await getLanguage();
     setCurrentLanguage(currentLanguage);
@@ -250,6 +310,12 @@ async function refreshLanguage() {
     document.title = `${t("myRules")} — erridyum AdBlocker`;
 }
 
+/**
+ * Точка входа страницы: применяет язык, загружает правила,
+ * подключает поиск, очистку и подписку на изменения storage.
+ *
+ * @returns {Promise<void>}
+ */
 async function init() {
     await refreshLanguage();
     await loadRules();

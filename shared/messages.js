@@ -9,17 +9,21 @@
    - cs→sw     — от content script к service worker
    ============================================================ */
 
+/**
+ * Направления сообщений: «откуда→куда».
+ */
 export const DIR = {
     POPUP_TO_SW: "popup→sw",
     POPUP_TO_CS: "popup→cs",
     CS_TO_SW:   "cs→sw",
 };
 
-/*
-   ⚠️ Типы сообщений дублируются в content/lib/inject-css.js
-   и content/lib/picker.js (content scripts не поддерживают ESM).
-   При изменении строк — обновить здесь И в этих файлах.
-*/
+/**
+ * Типы сообщений. Формат строки: "<направление>:<действие>".
+ * Строки дублируются в content/lib/inject-css.js и content/lib/picker.js:
+ * content scripts не поддерживают ESM, поэтому литералы заданы там руками.
+ * При изменении обновить здесь и в этих файлах.
+ */
 export const MSG = {
     // content script → service worker
     CS_GET_DOMAIN_SELECTORS: `${DIR.CS_TO_SW}:getDomainSelectors`,
@@ -35,7 +39,19 @@ export const MSG = {
     POPUP_WHITELIST_REMOVE:  `${DIR.POPUP_TO_SW}:whitelistRemove`,
 };
 
+/**
+ * Все известные типы сообщений — для проверки через Set.
+ *
+ * @type {Set<string>}
+ */
 const ALL_TYPES = new Set(Object.values(MSG));
+
+/**
+ * Проверяет, что тип сообщения входит в MSG.
+ *
+ * @param {string} type — message.type из chrome.runtime
+ * @returns {boolean}
+ */
 export function isValidMessageType(type) {
     return ALL_TYPES.has(type);
 }

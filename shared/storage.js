@@ -28,33 +28,43 @@
 
 import { extractHostname } from "./utils.js";
 
+/** Ключ chrome.storage.local для флага включения блокировки. */
 const KEY_ENABLED = "enabled";
+
+/** Ключ chrome.storage.local для списка доменов-исключений. */
 const KEY_WHITELIST = "whitelist";
 
+/** Имя статического ruleset с блокирующими правилами (rules/ads.json). */
 const RULESET_ADS = "ads_ruleset";
+
+/** Имя статического ruleset с allow-исключениями (rules/exceptions.json). */
 const RULESET_EXCEPTIONS = "exceptions_ruleset";
+
+/** Имя статического ruleset с ручными правилами (rules/manual.json). */
 const RULESET_MANUAL = "manual_ruleset";
+
+/** Все статические rulesets, которые включаются и выключаются вместе. */
 const ALL_RULESETS = [RULESET_ADS, RULESET_EXCEPTIONS, RULESET_MANUAL];
 
-// Диапазон id динамических правил (whitelist).
-// Начинается с 200, потому что 1..100 заняты manual.json,
-// 101..199 — запас.
+/**
+ * Первый id динамических whitelist-правил: 1..199 заняты или в запасе.
+ */
 const DYN_RULE_ID_BASE = 200;
+
+/** Последний id динамических whitelist-правил. */
 const DYN_RULE_ID_MAX = 9999;
 
-// ------------------------------------------------------------
-// Нормализация домена
-//
-// Приводит домен к виду, который хранится в whitelist:
-// обрезает пробелы, приводит к lowercase.
-// Возвращает null, если после нормализации строка пустая
-// или не является строкой.
-//
-// Зачем: whitelist — это множество точных строк, и isWhitelisted
-// сравнивает их через list.includes(). Если в whitelist попадёт
-// "Example.com " (с пробелом или в верхнем регистре), сравнение
-// не сработает.
-// ------------------------------------------------------------
+/**
+ * Нормализует домен к виду, в котором он хранится в whitelist.
+ *
+ * Обрезает пробелы и приводит строку к нижнему регистру. Возвращает
+ * null, если значение не является строкой или после нормализации пустое.
+ * Нужно потому, что isWhitelisted сравнивает домены через includes(),
+ * и "Example.com " с пробелом или в другом регистре не совпал бы.
+ *
+ * @param {unknown} domain - значение из popup, storage или импорта
+ * @returns {string|null} нормализованный домен или null
+ */
 function normalizeDomain(domain) {
     if (typeof domain !== "string") return null;
     const trimmed = domain.trim().toLowerCase();
@@ -65,11 +75,27 @@ function normalizeDomain(domain) {
 // ------------------------------------------------------------
 // Storage: enabled
 // ------------------------------------------------------------
+/**
+ * Читает флаг включения блокировки из chrome.storage.local.
+ *
+ * Если ключ не задан, блокировка считается включённой.
+ *
+ * @returns {Promise<boolean>} true, если блокировка включена
+ */
 export async function getEnabled() {
     const data = await chrome.storage.local.get(KEY_ENABLED);
     return data[KEY_ENABLED] !== false;
 }
 
+/**
+ * Сохраняет флаг включения блокировки в chrome.storage.local.
+ *
+ * Запись в storage вызывает chrome.storage.onChanged, по которому
+ * service_worker.js пересобирает DNR.
+ *
+ * @param {boolean} value - новое состояние (приводится к boolean)
+ * @returns {Promise<void>} завершается после записи в storage
+ */
 export async function setEnabled(value) {
     await chrome.storage.local.set({ [KEY_ENABLED]: !!value });
 }
@@ -77,11 +103,28 @@ export async function setEnabled(value) {
 // ------------------------------------------------------------
 // Storage: whitelist
 // ------------------------------------------------------------
+/**
+ * Читает список доменов-исключений из chrome.storage.local.
+ *
+ * Если в storage лежит не массив (или ничего нет), возвращает пустой массив.
+ *
+ * @returns {Promise<string[]>} домены в whitelist
+ */
 export async function getWhitelist() {
     const data = await chrome.storage.local.get(KEY_WHITELIST);
     return Array.isArray(data[KEY_WHITELIST]) ? data[KEY_WHITELIST] : [];
 }
 
+/**
+ * Добавляет домен в whitelist, если его там ещё нет.
+ *
+ * Нормализует домен, читает список и при отсутствии домена перезаписывает
+ * его в chrome.storage.local. Изменение storage запускает syncDnrState
+ * через chrome.storage.onChanged в service_worker.js.
+ *
+ * @param {string} domain - домен, который нужно добавить
+ * @returns {Promise<string[]>} обновлённый список whitelist
+ */
 export async function addToWhitelist(domain) {
     const clean = normalizeDomain(domain);
     if (!clean) return await getWhitelist();
@@ -94,6 +137,15 @@ export async function addToWhitelist(domain) {
     return list;
 }
 
+/**
+ * Удаляет домен из whitelist.
+ *
+ * Нормализует домен, фильтрует список и перезаписывает его в
+ * chrome.storage.local (даже если домена в списке не было).
+ *
+ * @param {string} domain - домен, который нужно убрать
+ * @returns {Promise<string[]>} обновлённый список whitelist
+ */
 export async function removeFromWhitelist(domain) {
     const clean = normalizeDomain(domain);
     let list = await getWhitelist();
@@ -115,8 +167,8 @@ export async function removeFromWhitelist(domain) {
  * Через popup добавить TLD нельзя (он всегда присылает полный hostname),
  * только вручную через storage или импорт.
  *
- * @param {string} url
- * @returns {Promise<boolean>}
+ * @param {string} url - URL страницы или готовый домен
+ * @returns {Promise<boolean>} true, если URL или его родительский домен есть в whitelist
  */
 export async function isWhitelisted(url) {
     const hostname = extractHostname(url);
@@ -133,6 +185,16 @@ export async function isWhitelisted(url) {
 // ------------------------------------------------------------
 // DNR: rulesets on/off
 // ------------------------------------------------------------
+/**
+ * Включает или выключает все статические DNR-rulesets расширения.
+ *
+ * Получает текущий набор через chrome.declarativeNetRequest.getEnabledRulesets,
+ * вычисляет разницу с ALL_RULESETS и применяет её через
+ * updateEnabledRulesets. Чужие rulesets не трогает.
+ *
+ * @param {boolean} enabled - true включает все rulesets, false выключает
+ * @returns {Promise<void>} завершается после updateEnabledRulesets
+ */
 async function setRulesetsEnabled(enabled) {
     const all = await chrome.declarativeNetRequest.getEnabledRulesets();
     const enabledSet = new Set(all);
@@ -151,23 +213,22 @@ async function setRulesetsEnabled(enabled) {
     console.log(`[DNR] rulesets enabled: ${[...targetSet].join(", ") || "none"}`);
 }
 
-// ------------------------------------------------------------
-// DNR: динамические allowAllRequests для whitelist.
-//
-// Удаление и добавление — двумя отдельными вызовами
-// updateDynamicRules. Chrome не гарантирует порядок операций
-// внутри одного вызова, и не принимает добавление правила
-// с id, которое уже существует.
-//
-// Удаляем только правила в диапазоне DYN_RULE_ID_BASE..DYN_RULE_ID_MAX
-// (наши whitelist-правила). Правила с другими id не трогаем —
-// их может добавить другая часть расширения в будущем.
-//
-// Race condition между remove и add остаётся: в этот короткий
-// промежуток whitelist-правил нет. Убрать его нельзя без
-// генерации новых уникальных id при каждом вызове. Принимаем
-// как известное ограничение.
-// ------------------------------------------------------------
+/**
+ * Пересобирает динамические DNR-правила whitelist.
+ *
+ * Читает текущие правила через chrome.declarativeNetRequest.getDynamicRules,
+ * удаляет только правила в диапазоне DYN_RULE_ID_BASE..DYN_RULE_ID_MAX и,
+ * если enabled, добавляет по правилу allowAllRequests на каждый домен
+ * whitelist (urlFilter "||domain^" для main_frame и sub_frame).
+ *
+ * Удаление и добавление — два отдельных вызова updateDynamicRules: Chrome
+ * не гарантирует порядок операций внутри одного вызова и не принимает
+ * добавление правила с уже существующим id. Между вызовами whitelist-правил
+ * нет — это известное ограничение.
+ *
+ * @param {boolean} enabled - false удаляет whitelist-правила, true пересобирает
+ * @returns {Promise<void>} завершается после updateDynamicRules
+ */
 async function syncWhitelistRules(enabled) {
     const existing = await chrome.declarativeNetRequest.getDynamicRules();
 
@@ -237,9 +298,20 @@ async function syncWhitelistRules(enabled) {
 // ------------------------------------------------------------
 // Мьютекс: защита от параллельных вызовов syncDnrState.
 // ------------------------------------------------------------
+/** Промис текущей синхронизации DNR (мьютекс от параллельных вызовов). */
 let syncInFlight = null;
+
+/** Флаг «во время текущей синхронизации пришло ещё одно изменение». */
 let syncQueued = false;
 
+/**
+ * Применяет текущее состояние расширения к DNR.
+ *
+ * Читает enabled из storage и включает или выключает статические rulesets
+ * и динамические whitelist-правила. Вызывается только из syncDnrState.
+ *
+ * @returns {Promise<void>} завершается после применения состояния
+ */
 async function applyDnrState() {
     const enabled = await getEnabled();
 
@@ -255,6 +327,16 @@ async function applyDnrState() {
     console.log("[DNR] enabled");
 }
 
+/**
+ * Синхронизирует DNR с состоянием в chrome.storage.local.
+ *
+ * Мьютекс: если синхронизация уже идёт, ставит флаг syncQueued и
+ * возвращает текущий промис, а после его завершения запускает ещё один
+ * прогон — иначе изменение потеряется. Вызывается при старте service
+ * worker и из chrome.storage.onChanged.
+ *
+ * @returns {Promise<void>} завершается, когда применено последнее состояние
+ */
 export async function syncDnrState() {
     if (syncInFlight) {
         // Изменение пришло во время синхронизации: после текущего

@@ -17,7 +17,7 @@
  * Раскладывает массив строк по категориям.
  *
  * @param {string[]} allLines - все строки из всех списков
- * @returns {{network: string[], cosmetic: string[], exceptions: string[], comments: number}}
+ * @returns {{network: string[], cosmetic: string[], exceptions: string[], comments: number}} объект с массивами строк по категориям и числом пропущенных строк
  */
 export function classifyLines(allLines) {
     const network = [];
@@ -59,7 +59,7 @@ export function classifyLines(allLines) {
 /**
  * Печатает результаты классификации в консоль.
  *
- * @param {{network: string[], cosmetic: string[], exceptions: string[], comments: number}} classified
+ * @param {{network: string[], cosmetic: string[], exceptions: string[], comments: number}} classified - результат classifyLines с массивами по категориям
  */
 export function logClassification({ network, cosmetic, exceptions, comments }) {
     console.log(`[classify] network:    ${network.length}`);

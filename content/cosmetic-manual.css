@@ -41,6 +41,18 @@ div[class^="yandex_ad"],
     display: none !important;
 }
 
+/* ---------- Яндекс.Поиск — блок «Может заинтересовать» (РСЯ organic) ----------
+   Подпись «Реклама» есть, но text-hiding блок не скрывает: внутри два
+   объявления и 14 ссылок, контейнер отбрасывает isContentContainer.
+   Атрибуты data-u8ogozq* генерируются при сборке страницы; запасное
+   правило по счётчику кликов лежит в SITE_CSS
+   (background/lib/cosmetic-injector.js), потому что :has по href
+   слишком широкий для файла, который вставляется на всех сайтах. */
+[data-u8ogozq-name="adv_unisearch"],
+[data-u8ogozq-subtype="rsya_organic"] {
+    display: none !important;
+}
+
 /* ---------- Google Publisher Tag ---------- */
 div[id^="div-gpt-ad"],
 div[id^="gpt-passback"] {

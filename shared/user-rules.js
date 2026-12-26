@@ -18,6 +18,7 @@
    строки превращаются в объекты с label = selector и createdAt = null.
    ============================================================ */
 
+/** Ключ chrome.storage.local, под которым хранится карта пользовательских правил. */
 export const USER_RULES_KEY = "userBlockRules";
 
 /**
@@ -35,8 +36,8 @@ export const USER_RULES_KEY = "userBlockRules";
 /**
  * Приводит одну запись к объекту UserRule.
  *
- * @param {unknown} value
- * @returns {UserRule|null}
+ * @param {unknown} value - одна запись из storage (строка или объект)
+ * @returns {UserRule|null} нормализованное правило или null
  */
 export function normalizeUserRule(value) {
     if (typeof value === "string") {
@@ -81,8 +82,8 @@ export function normalizeUserRule(value) {
 /**
  * Нормализует всю карту правил и убирает дубли селекторов.
  *
- * @param {unknown} value
- * @returns {UserRulesMap}
+ * @param {unknown} value - содержимое userBlockRules из storage
+ * @returns {UserRulesMap} карта { домен: правила } без дублей
  */
 export function normalizeRulesMap(value) {
     /** @type {UserRulesMap} */
@@ -115,7 +116,12 @@ export function normalizeRulesMap(value) {
 }
 
 /**
- * @returns {Promise<UserRulesMap>}
+ * Читает карту пользовательских правил из chrome.storage.local.
+ *
+ * Старый формат (массив строк) и мусор приводятся к актуальному виду
+ * через normalizeRulesMap.
+ *
+ * @returns {Promise<UserRulesMap>} карта { домен: правила }
  */
 export async function readUserRulesMap() {
     const data = await chrome.storage.local.get(USER_RULES_KEY);
@@ -123,17 +129,21 @@ export async function readUserRulesMap() {
 }
 
 /**
- * @param {UserRulesMap} map
- * @returns {Promise<void>}
+ * Сохраняет карту пользовательских правил в chrome.storage.local.
+ *
+ * @param {UserRulesMap} map - карта { домен: правила } для записи
+ * @returns {Promise<void>} завершается после записи в storage
  */
 export async function writeUserRulesMap(map) {
     await chrome.storage.local.set({ [USER_RULES_KEY]: map });
 }
 
 /**
- * @param {UserRulesMap} map
- * @param {string} domain
- * @returns {UserRule[]}
+ * Возвращает правила для одного домена из карты.
+ *
+ * @param {UserRulesMap} map - карта { домен: правила }
+ * @param {string} domain - домен, для которого нужны правила
+ * @returns {UserRule[]} массив правил (пустой, если для домена ничего нет)
  */
 export function getRulesForDomain(map, domain) {
     return Array.isArray(map[domain]) ? map[domain] : [];

@@ -31,11 +31,21 @@ import {
 
 export { LANGUAGE_CODES, LANGUAGE_META };
 
+/** Ключ выбранного языка в chrome.storage.local. */
 const STORAGE_KEY = "language";
+
+/** Язык, если язык браузера не поддерживается. */
 const DEFAULT_LANGUAGE = "en";
 
+/** Язык, применённый в текущем контексте (popup или страница правил). */
 let currentLanguage = DEFAULT_LANGUAGE;
 
+/**
+ * Проверяет, что код языка есть в словарях.
+ *
+ * @param {unknown} value - код из storage или chrome.i18n
+ * @returns {boolean}
+ */
 function isSupportedLanguage(value) {
     return typeof value === "string" && Object.hasOwn(DICTIONARIES, value);
 }
@@ -58,30 +68,56 @@ export function detectLanguage() {
 
 /**
  * Сохранённый язык или null, если пользователь ещё не выбирал.
+ *
+ * @returns {Promise<string|null>}
  */
 async function getStoredLanguage() {
     try {
         const data = await chrome.storage.local.get(STORAGE_KEY);
-        return isSupportedLanguage(data[STORAGE_KEY]) ? data[STORAGE_KEY] : null;
+        return isSupportedLanguage(data[STORAGE_KEY])
+            ? /** @type {string} */ (data[STORAGE_KEY])
+            : null;
     } catch (e) {
         return null;
     }
 }
 
+/**
+ * Действующий язык: сохранённый выбор или язык браузера.
+ *
+ * @returns {Promise<string>}
+ */
 export async function getLanguage() {
     return (await getStoredLanguage()) || detectLanguage();
 }
 
+/**
+ * Сохраняет выбранный язык. Неподдерживаемый код игнорируется.
+ *
+ * @param {string} language - код из словаря
+ * @returns {Promise<void>}
+ */
 export async function setLanguage(language) {
     if (!isSupportedLanguage(language)) return;
     await chrome.storage.local.set({ [STORAGE_KEY]: language });
 }
 
+/**
+ * Применяет язык в памяти, не записывая его в storage.
+ *
+ * @param {string} language - код из словаря
+ * @returns {string} язык, который реально применён
+ */
 export function setCurrentLanguage(language) {
     currentLanguage = isSupportedLanguage(language) ? language : DEFAULT_LANGUAGE;
     return currentLanguage;
 }
 
+/**
+ * Язык, применённый сейчас в этом контексте.
+ *
+ * @returns {string}
+ */
 export function getCurrentLanguage() {
     return currentLanguage;
 }
@@ -90,8 +126,12 @@ export function getCurrentLanguage() {
  * Строка по ключу. Если ключа нет в текущем словаре — берём
  * английский, затем возвращаем сам ключ (видно в тестах).
  * Подстановки: t("addDomain", { domain: "example.com" }).
+ *
+ * @param {string} key - ключ словаря
+ * @param {Record<string, string|number>} [substitutions] - значения для {placeholder}, необязателен
+ * @returns {string}
  */
-export function t(key, substitutions) {
+export function t(key, substitutions = null) {
     const dictionary = DICTIONARIES[currentLanguage] || DICTIONARIES[DEFAULT_LANGUAGE];
     let message = dictionary[key];
     if (message === undefined) message = DICTIONARIES[DEFAULT_LANGUAGE][key];
@@ -110,7 +150,8 @@ export function t(key, substitutions) {
  * Динамические строки (лейбл тога, кнопка добавления) обновляют
  * popup.js и rules.js через t() и повторный рендер.
  *
- * @param {Document|HTMLElement} [root]
+ * @param {Document|HTMLElement} [root] - где искать data-i18n*, по умолчанию document
+ * @returns {void}
  */
 export function applyI18n(root = document) {
     if (!root || !root.querySelectorAll) return;

@@ -35,8 +35,34 @@ import {
 } from "./cosmetic-map.js";
 
 /**
+ * Сообщение от popup или content script.
+ *
+ * @typedef {Object} RuntimeMessage
+ * @property {string} type — тип из shared/messages.js
+ * @property {string} [url] - адрес страницы
+ * @property {boolean} [value] - новое состояние для setEnabled
+ * @property {string} [domain] - домен для белого списка
+ */
+
+/**
+ * Сообщение, в котором URL страницы обязателен.
+ *
+ * @typedef {Object} UrlMessage
+ * @property {string} type — тип из shared/messages.js
+ * @property {string} url — адрес страницы
+ */
+
+/**
+ * Функция ответа отправителю сообщения.
+ *
+ * @typedef {(response?: unknown) => void} SendResponse
+ */
+
+/**
  * Регистрирует обработчик onMessage.
  * Вызывается один раз при старте service worker.
+ *
+ * @returns {void}
  */
 export function registerMessageHandler() {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -89,6 +115,15 @@ export function registerMessageHandler() {
 // Обработчики конкретных сообщений
 // ------------------------------------------------------------
 
+/**
+ * cs→sw:getDomainSelectors — отдаёт CSS-селекторы для домена из URL.
+ * Пустой список, если расширение выключено, сайт в белом списке
+ * или хост не удалось разобрать.
+ *
+ * @param {UrlMessage} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
 async function handleGetDomainSelectors(msg, sendResponse) {
     const enabled = await getEnabled();
     if (!enabled) { sendResponse({ selectors: [] }); return; }
@@ -104,6 +139,15 @@ async function handleGetDomainSelectors(msg, sendResponse) {
     sendResponse({ selectors });
 }
 
+/**
+ * cs→sw:getDomainExclude — отдаёт исключения косметики (#@#) для домена.
+ * Пустой список, если расширение выключено, сайт в белом списке
+ * или хост не удалось разобрать.
+ *
+ * @param {UrlMessage} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
 async function handleGetDomainExclude(msg, sendResponse) {
     const enabled = await getEnabled();
     if (!enabled) { sendResponse({ exclude: [] }); return; }
@@ -119,6 +163,14 @@ async function handleGetDomainExclude(msg, sendResponse) {
     sendResponse({ exclude });
 }
 
+/**
+ * popup→sw:getState — состояние расширения и домен текущей вкладки.
+ * currentDomain равен null, если URL не передан.
+ *
+ * @param {RuntimeMessage} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
 async function handleGetState(msg, sendResponse) {
     const enabled = await getEnabled();
     const whitelist = await getWhitelist();
@@ -127,16 +179,40 @@ async function handleGetState(msg, sendResponse) {
     sendResponse({ enabled, whitelist, currentDomain });
 }
 
+/**
+ * popup→sw:setEnabled — сохраняет новое состояние блокировки.
+ * DNR пересоберётся сам через chrome.storage.onChanged.
+ *
+ * @param {{ value: boolean }} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
 async function handleSetEnabled(msg, sendResponse) {
     await setEnabled(msg.value);
     sendResponse({ ok: true });
 }
 
+/**
+ * popup→sw:whitelistAdd — добавляет домен в белый список
+ * и возвращает обновлённый список.
+ *
+ * @param {{ domain: string }} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
 async function handleWhitelistAdd(msg, sendResponse) {
     const list = await addToWhitelist(msg.domain);
     sendResponse({ ok: true, whitelist: list });
 }
 
+/**
+ * popup→sw:whitelistRemove — убирает домен из белого списка
+ * и возвращает обновлённый список.
+ *
+ * @param {{ domain: string }} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
 async function handleWhitelistRemove(msg, sendResponse) {
     const list = await removeFromWhitelist(msg.domain);
     sendResponse({ ok: true, whitelist: list });

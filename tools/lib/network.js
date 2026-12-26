@@ -133,7 +133,7 @@ export function simpleRulesToDnr(simpleRules) {
  *   initiatorDomains: string[],
  *   excludedInitiatorDomains: string[],
  *   unsupported: boolean
- * }}
+ * }} объект с разобранными модификаторами и флагом unsupported
  */
 export function parseModifiers(modifierStr) {
     const mods = modifierStr.split(",");

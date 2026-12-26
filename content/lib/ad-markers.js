@@ -27,6 +27,7 @@ shadow-корни через composedParent и кэш playerShadowHosts.
 
 /* exported hideAdInElement, revalidateHidden, scanForPlayerShadowHosts, containsPlayerDeep, startAdMarkerHiding */
 
+/** Текстовые маркеры рекламы; сравниваются с текстом без пробелов. */
 const AD_TEXT_MARKERS = [
     "реклама",
     "реклам",
@@ -40,21 +41,26 @@ const AD_TEXT_MARKERS = [
     "рекламноеобъявление",
 ];
 
-// Максимальная длина textContent кандидата (для обычного матчера).
+/** Максимальная длина textContent кандидата (для обычного матчера). */
 const MAX_CANDIDATE_TEXT_LENGTH = 200;
 
-// Минимальная длина textContent кандидата.
+/** Минимальная длина textContent кандидата. */
 const MIN_CANDIDATE_TEXT_LENGTH = 4;
 
-// Границы длины текста разбитого лейбла.
+/** Минимальная длина текста разбитого лейбла. */
 const ROTATED_LABEL_MIN_LENGTH = 5;
+/** Максимальная длина текста разбитого лейбла. */
 const ROTATED_LABEL_MAX_LENGTH = 20;
+/** Максимальная длина одного куска разбитого лейбла. */
 const ROTATED_CHUNK_MAX_LENGTH = 6;
+/** Предел числа детей контейнера, к которому поднимается findRotatedContainer. */
 const MAX_CONTAINER_CHILDREN = 20;
 
-// Зоны, в которых ничего не скрываем: поля ввода, редактируемые
-// области, поиск, списки автодополнения и формы. Пользователь
-// набирает слово «реклама» — это не рекламный блок.
+/**
+ * Зоны, в которых ничего не скрываем: поля ввода, редактируемые
+ * области, поиск, списки автодополнения и формы. Пользователь
+ * набирает слово «реклама» — это не рекламный блок.
+ */
 const NO_HIDE_SELECTOR = [
     "input",
     "textarea",
@@ -69,7 +75,7 @@ const NO_HIDE_SELECTOR = [
     "form",
 ].join(",");
 
-// Текстовые блоки статьи: скрывать их по слову «реклама» нельзя.
+/** Текстовые блоки статьи: скрывать их по слову «реклама» нельзя. */
 const TEXT_BLOCK_TAGS = new Set([
     "P",
     "ARTICLE",
@@ -87,25 +93,33 @@ const TEXT_BLOCK_TAGS = new Set([
     "TH",
 ]);
 
-// Хосты, где text-based hiding отключён.
-// market.yandex.*: лейбл «Реклама» стоит почти в каждой карточке
-// товара, findRotatedContainer поднимается до обёртки изображения
-// и скрывает его. Реклама Маркета режется DNR и domain-селекторами
-// по data-apiary-widget-name.
-// vkvideo.ru: лейбл «Реклама» встречается в рекомендациях, и
-// скрывается правая колонка с другими видео. Преролл режется DNR,
-// авто-скипом и manual CSS.
+/**
+ * Хосты, где text-based hiding отключён.
+ * market.yandex.*: лейбл «Реклама» стоит почти в каждой карточке
+ * товара, findRotatedContainer поднимается до обёртки изображения
+ * и скрывает его. Реклама Маркета режется DNR и domain-селекторами
+ * по data-apiary-widget-name.
+ * vkvideo.ru: лейбл «Реклама» встречается в рекомендациях, и
+ * скрывается правая колонка с другими видео. Преролл режется DNR,
+ * авто-скипом и manual CSS.
+ */
 const TEXT_HIDING_DISABLED_HOSTS = [
     /(^|\.)market\.yandex\./,
     /(^|\.)vkvideo\.ru$/,
 ];
 
+/**
+ * Проверяет, отключено ли скрытие по текстовым маркерам на текущем
+ * хосте (см. TEXT_HIDING_DISABLED_HOSTS).
+ *
+ * @returns {boolean} true, если текстовый матчер на этом хосте не работает
+ */
 function isTextHidingDisabled() {
     const host = window.location.hostname;
     return TEXT_HIDING_DISABLED_HOSTS.some((re) => re.test(host));
 }
 
-// Признаки контейнера рекламы.
+/** Признаки контейнера рекламы. */
 const AD_CONTAINER_SELECTORS = [
     // AdFox: верхний баннер на выдаче Яндекса. Корень важнее
     // внутреннего баннера: скрываем блок вместе с его отступами.
@@ -123,6 +137,7 @@ const AD_CONTAINER_SELECTORS = [
     '[data-cv3dnq1w-click="imageGallery"]',
     '[data-cv3dnq1w-click="title"]',
 ];
+/** Структурные теги и корневые контейнеры приложений. */
 const STRUCTURAL_SELECTORS = [
     "html",
     "body",
@@ -136,17 +151,19 @@ const STRUCTURAL_SELECTORS = [
     "#__next",
 ];
 
-// Плееры, которые нельзя скрывать ни при каких условиях.
-// Проверяются в обе стороны:
-//   - isInsidePlayer(el)  — элемент внутри плеера;
-//   - containsPlayerDeep(el) — элемент (контейнер) содержит плеер.
-//
-// Вторая проверка критична: лейбл «Реклама» может стоять внутри
-// плеера, а findRotatedContainer поднимается по родителям и может
-// выйти ЗА пределы плеера. Тогда isInsidePlayer(parent) уже false,
-// и скрывается внешний layout вместе с <video>. Именно так на
-// RuTube скрывалась вся страница, а на VK Video пропадает плеер
-// (звук при этом продолжает играть).
+/**
+ * Плееры, которые нельзя скрывать ни при каких условиях.
+ * Проверяются в обе стороны:
+ *   - isInsidePlayer(el)  — элемент внутри плеера;
+ *   - containsPlayerDeep(el) — элемент (контейнер) содержит плеер.
+ *
+ * Вторая проверка критична: лейбл «Реклама» может стоять внутри
+ * плеера, а findRotatedContainer поднимается по родителям и может
+ * выйти ЗА пределы плеера. Тогда isInsidePlayer(parent) уже false,
+ * и скрывается внешний layout вместе с <video>. Именно так на
+ * RuTube скрывалась вся страница, а на VK Video пропадает плеер
+ * (звук при этом продолжает играть).
+ */
 const PLAYER_SELECTORS = [
     "video",
     "[class='player-wrapper']",
@@ -160,18 +177,95 @@ const PLAYER_SELECTORS = [
     "[data-testid*='video-player']",
 ];
 
-// Shadow-хосты, внутри которых найден плеер.
-// Кэш нужен, чтобы не сканировать все shadow root на каждый узел.
+/**
+ * Shadow-хосты, внутри которых найден плеер.
+ * Кэш нужен, чтобы не сканировать все shadow root на каждый узел.
+ */
 const playerShadowHosts = new Set();
 
-// Элементы, которые скрыли именно мы. Нужны, чтобы вернуть
-// display обратно, если внутрь позже смонтируется плеер.
+/**
+ * Элементы, которые скрыли именно мы. Нужны, чтобы вернуть
+ * display обратно, если внутрь позже смонтируется плеер.
+ */
 const hiddenByUs = new Set();
 
+/**
+ * Приводит текст к виду для сравнения: нижний регистр без пробелов.
+ *
+ * @param {string} str - исходный textContent (может быть null)
+ * @returns {string} склеенный текст в нижнем регистре
+ */
 function collapseText(str) {
     return (str || "").toLowerCase().replace(/\s+/g, "");
 }
 
+/**
+ * Латинские гомоглифы вместо кириллицы. Mail.ru пишет «Реклама» как
+ * «aPeĸлaмa»: латинские a, P, e, ĸ (U+0138) и кириллица вперемешку.
+ * Для проверки лейбла переводим похожие латинские буквы в кириллицу.
+ * Сравнение идёт только с «реклама», поэтому транслит «peklama»
+ * тоже распознаётся, а обычный английский текст под шаблон не попадает.
+ */
+const HOMOGLYPH_MAP = {
+    a: "а",
+    c: "с",
+    e: "е",
+    k: "к",
+    m: "м",
+    o: "о",
+    p: "р",
+    x: "х",
+    y: "у",
+    "ĸ": "к"
+};
+
+/**
+ * Заменяет латинские гомоглифы на кириллические, чтобы «aPeĸлaмa»
+ * совпало с «реклама» (см. HOMOGLYPH_MAP).
+ *
+ * @param {string} collapsed - текст после collapseText
+ * @returns {string} текст, в котором похожие латинские буквы заменены кириллицей
+ */
+function normalizeHomoglyphs(collapsed) {
+    return collapsed.replace(/[acekmopxyĸ]/g, (ch) => HOMOGLYPH_MAP[ch] || ch);
+}
+
+/**
+ * Иногда лейбл не только разрезают, но и перемешивают буквы:
+ * «aPeaлĸePĸлaмa» → «ареалкерклама». Подстроки «рекл» там нет, зато
+ * весь короткий текст состоит из букв слова «реклама», и все шесть
+ * разных букв в нём есть. Длина от 7 отсекает обычные слова вроде
+ * «марка», «рамка», «камера», «маклер».
+ */
+const LABEL_LETTERS = new Set("реклама");
+/** Обязательные буквы перемешанного лейбла. */
+const LABEL_REQUIRED_LETTERS = ["р", "е", "к", "л", "а", "м"];
+
+/**
+ * Проверяет, что короткий текст целиком состоит из букв слова «реклама»
+ * и содержит все шесть разных букв — признак перемешанного лейбла.
+ *
+ * @param {string} normalized - текст после normalizeHomoglyphs
+ * @returns {boolean} true, если это перемешанный лейбл «реклама»
+ */
+function isMixedAdLabel(normalized) {
+    if (normalized.length < 7) return false;
+
+    const seen = new Set();
+    for (const ch of normalized) {
+        if (!LABEL_LETTERS.has(ch)) return false;
+        seen.add(ch);
+    }
+
+    return LABEL_REQUIRED_LETTERS.every((ch) => seen.has(ch));
+}
+
+/**
+ * Ищет в тексте первый известный рекламный маркер.
+ *
+ * @param {string} collapsed - текст после collapseText
+ * @returns {string|null} найденный маркер или null, если маркеров нет
+ */
 function matchMarker(collapsed) {
     for (const marker of AD_TEXT_MARKERS) {
         if (collapsed.includes(marker)) return marker;
@@ -179,6 +273,13 @@ function matchMarker(collapsed) {
     return null;
 }
 
+/**
+ * Распознаёт разбитый лейбл «реклама»: текст разрезан на короткие
+ * элементы и текстовые узлы, перемешан или набран гомоглифами.
+ *
+ * @param {Element} el - кандидат с коротким текстом
+ * @returns {boolean} true, если текст похож на разрезанный рекламный лейбл
+ */
 function isRotatedAdLabel(el) {
     const collapsed = collapseText(el.textContent);
     if (collapsed.length < ROTATED_LABEL_MIN_LENGTH) return false;
@@ -199,10 +300,22 @@ function isRotatedAdLabel(el) {
     }
 
     // «реклама» может быть разрезана и перемешана: «амалкреклама»,
-    // «амалкреклаерма». Достаточно корня «рекл».
-    return collapsed.includes("рекл") || /р.к.м.*а/.test(collapsed);
+    // «амалкреклаерма». Достаточно корня «рекл». Латинские гомоглифы
+    // снимаем до проверки: «aPeĸлaмa» → «ареклама».
+    const normalized = normalizeHomoglyphs(collapsed);
+    return normalized.includes("рекл") ||
+        /р.к.м.*а/.test(normalized) ||
+        isMixedAdLabel(normalized);
 }
 
+/**
+ * Проверяет, матчится ли элемент хотя бы под один из селекторов.
+ * Невалидные селекторы пропускаются.
+ *
+ * @param {Element} el - проверяемый элемент
+ * @param {string[]} selectors - список CSS-селекторов
+ * @returns {boolean} true при первом совпадении
+ */
 function matchesAny(el, selectors) {
     if (!el || !el.matches) return false;
     for (const sel of selectors) {
@@ -213,6 +326,7 @@ function matchesAny(el, selectors) {
     return false;
 }
 
+/** Предел глубины рекурсии при обходе вложенных shadow root. */
 const MAX_SHADOW_DEPTH = 6;
 
 /**
@@ -315,6 +429,13 @@ function unhideAncestorsOfPlayer(host) {
     }
 }
 
+/**
+ * Структурный элемент страницы: html, body, main, header, footer, nav,
+ * корневые контейнеры приложений и shadow-хосты. Скрывать нельзя.
+ *
+ * @param {Element} el - проверяемый элемент
+ * @returns {boolean} true, если элемент структурный
+ */
 function isStructuralElement(el) {
     if (!el) return true;
 
@@ -382,6 +503,14 @@ function containsPlayerDeep(el) {
     return false;
 }
 
+/**
+ * Ищет контейнер рекламы: сначала по семантическим селекторам,
+ * затем по характерной ширине 160px, иначе возвращает сам элемент.
+ * Структурные элементы, плееры и их обёртки отбрасываются.
+ *
+ * @param {HTMLElement} el - кандидат, на котором найден рекламный текст
+ * @returns {Element|null} контейнер для скрытия или null
+ */
 function findAdContainer(el) {
     for (const sel of AD_CONTAINER_SELECTORS) {
         const container = el.closest(sel);
@@ -408,33 +537,102 @@ function findAdContainer(el) {
     return el;
 }
 
-function findRotatedContainer(el) {
+/**
+ * Креатив рекламной карточки: канвас, видео или крупная картинка.
+ * Мелкие иконки и фавиконы креативом не считаются.
+ */
+const CREATIVE_MIN_WIDTH = 100;
+/** Минимальная высота креатива в px. */
+const CREATIVE_MIN_HEIGHT = 80;
+
+/**
+ * Карточку с креативом не ищем в контейнерах с длинным текстом:
+ * это уже лента или колонка, а не один блок.
+ */
+const ROTATED_CARD_MAX_TEXT = 600;
+
+/**
+ * Проверяет, что в поддереве есть крупный креатив: канвас, видео
+ * или картинка не меньше CREATIVE_MIN_WIDTH × CREATIVE_MIN_HEIGHT.
+ *
+ * @param {Element} el - контейнер карточки
+ * @returns {boolean} true, если найден крупный медиа-элемент
+ */
+function hasCreativeMedia(el) {
+    if (!el || !el.querySelectorAll) return false;
+
+    let nodes;
+    try {
+        nodes = el.querySelectorAll("canvas, video, img");
+    } catch (e) {
+        return false;
+    }
+
+    for (const node of nodes) {
+        if (!node.getBoundingClientRect) continue;
+        const rect = node.getBoundingClientRect();
+        if (rect.width >= CREATIVE_MIN_WIDTH && rect.height >= CREATIVE_MIN_HEIGHT) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Поднимается от лейбла вверх и ищет контейнер-карточку: узел с двумя
+ * содержательными детьми. При countCreative предпочитает контейнер
+ * с креативом, а последний подходящий запоминает как fallback.
+ *
+ * @param {Element} el - элемент с рекламным лейблом
+ * @param {boolean} [countCreative] - искать контейнер с креативом
+ * @returns {Element|null} контейнер карточки или null
+ */
+function findRotatedContainer(el, countCreative) {
     let cur = el;
+    let fallback = null;
+    const stop = () => (countCreative ? fallback : null);
+
     for (let i = 0; i < 6 && cur; i++) {
         const parent = cur.parentElement;
-        if (!parent) return null;
-        if (parent.children.length > MAX_CONTAINER_CHILDREN) return null;
-        if (isStructuralElement(parent)) return null;
-        if (parent.shadowRoot) return null;
-        if (containsShadowHost(parent)) return null;
-        if (isNoHideZone(parent)) return null;
-        if (isTextBlockElement(parent)) return null;
-        if (parent.querySelector(NO_HIDE_SELECTOR)) return null;
-        if (isInsidePlayer(parent)) return null;
+        if (!parent) break;
+        if (parent.children.length > MAX_CONTAINER_CHILDREN) return stop();
+        if (isStructuralElement(parent)) return stop();
+        if (parent.shadowRoot) return stop();
+        if (containsShadowHost(parent)) return stop();
+        if (isNoHideZone(parent)) return stop();
+        if (isTextBlockElement(parent)) return stop();
+        if (parent.querySelector(NO_HIDE_SELECTOR)) return stop();
+        if (isInsidePlayer(parent)) return stop();
         // Не поднимаемся через границу плеера: если родитель уже
         // содержит <video> (в том числе в shadow DOM), скрывать его
         // нельзя. Возвращаем null, чтобы не уйти ещё выше —
         // к layout всей страницы.
-        if (containsPlayerDeep(parent)) return null;
+        if (containsPlayerDeep(parent)) return stop();
+
+        // У разбитого лейбла креатив (канвас, видео, крупная картинка)
+        // обычно лежит рядом с текстом, а первый родитель с двумя
+        // текстовыми блоками — лишь заголовок с подписью. Если такой
+        // предок нашёлся, скрываем всю карточку, а не её текстовую
+        // часть. Пока в контейнере немного текста: лента и колонка
+        // сюда не попадут.
+        if (countCreative && hasCreativeMedia(parent) &&
+            collapseText(parent.textContent).length <= ROTATED_CARD_MAX_TEXT) {
+            return parent;
+        }
+
         let meaningfulChildren = 0;
         for (const child of parent.children) {
-            const t = collapseText(child.textContent);
-            if (t.length > 20) meaningfulChildren++;
+            if (collapseText(child.textContent).length > 20) meaningfulChildren++;
         }
-        if (meaningfulChildren >= 2) return parent;
+        if (meaningfulChildren >= 2) {
+            if (!countCreative) return parent;
+            if (!fallback) fallback = parent;
+        }
+
         cur = parent;
     }
-    return null;
+
+    return fallback;
 }
 
 /**
@@ -462,8 +660,16 @@ function isPageLevelElement(el) {
  * пропадала правая колонка с другими видео.
  */
 const MAX_LINKS_IN_HIDDEN_TARGET = 8;
+/** Предел числа картинок в скрываемом контейнере. */
 const MAX_IMAGES_IN_HIDDEN_TARGET = 4;
 
+/**
+ * Контейнер с большим числом ссылок или картинок: навигация, список
+ * рекомендаций или сетка товаров. Скрывать такой блок нельзя.
+ *
+ * @param {Element} el - проверяемый контейнер
+ * @returns {boolean} true, если это контентная сетка или лента
+ */
 function isContentContainer(el) {
     if (!el || !el.querySelectorAll) return false;
     try {
@@ -475,6 +681,13 @@ function isContentContainer(el) {
     return false;
 }
 
+/**
+ * Элемент в зоне, где скрывать нельзя: поле ввода, редактируемая
+ * область, поиск, форма или список автодополнения.
+ *
+ * @param el - проверяемый элемент
+ * @returns {boolean} true, если элемент попадает под NO_HIDE_SELECTOR
+ */
 function isNoHideZone(el) {
     if (!el || el.nodeType !== 1) return false;
     if (el.isContentEditable) return true;
@@ -485,6 +698,13 @@ function isNoHideZone(el) {
     }
 }
 
+/**
+ * Текстовый блок статьи (P, ARTICLE, H1–H6, LI, PRE, CODE, TD, TH):
+ * скрывать его по слову «реклама» нельзя.
+ *
+ * @param {Element} el - проверяемый элемент
+ * @returns {boolean} true, если тег входит в TEXT_BLOCK_TAGS
+ */
 function isTextBlockElement(el) {
     return Boolean(el && TEXT_BLOCK_TAGS.has(el.tagName));
 }
@@ -548,6 +768,13 @@ function isJunkPrefixedLabel(collapsed) {
     return collapsed.endsWith("реклама") || collapsed.endsWith("реклам");
 }
 
+/**
+ * Ищет рекламный контейнер только по семантическим селекторам,
+ * без generic-подъёма по родителям.
+ *
+ * @param {Element} el - элемент, с которого начинаем поиск
+ * @returns {Element|null} ближайший явный рекламный контейнер или null
+ */
 function findAdContainerStrict(el) {
     for (const sel of AD_CONTAINER_SELECTORS) {
         const container = el.closest(sel);
@@ -556,6 +783,15 @@ function findAdContainerStrict(el) {
     return null;
 }
 
+/**
+ * Главная проверка кандидата: решает, рекламный ли это блок, и скрывает
+ * найденный контейнер через inline display:none !important.
+ * Скрытый элемент запоминается в hiddenByUs.
+ *
+ * @param el - элемент-кандидат из обхода DOM
+ * @param {string} logPrefix - префикс для console.log при скрытии
+ * @returns {string|null} сработавший маркер или null, если ничего не скрыто
+ */
 function hideAdInElement(el, logPrefix) {
     if (isTextHidingDisabled()) return null;
     if (!el || !el.style) return null;
@@ -601,7 +837,7 @@ function hideAdInElement(el, logPrefix) {
         if (!isVisibleElement(el)) return null;
 
         if (isRotatedAdLabel(el)) {
-            target = findRotatedContainer(el);
+            target = findRotatedContainer(el, true);
             // Rotated-детектор мог не найти контейнер: тогда пробуем
             // явный рекламный контейнер по семантическим селекторам.
             if (!target) target = findAdContainerStrict(el);
@@ -681,6 +917,12 @@ function revalidateHidden() {
     return restored;
 }
 
+/**
+ * Обходит span/div/a на странице и скрывает блоки с рекламными
+ * маркерами. Перед обходом обновляет кэш shadow-хостов с плеерами.
+ *
+ * @returns {void}
+ */
 function hideAdMarkers() {
     if (!document.body) return;
 
@@ -694,6 +936,12 @@ function hideAdMarkers() {
     }
 }
 
+/**
+ * Запускает скрытие маркеров после готовности DOM и страховочный
+ * таймер: чистит кэши и ищет плеер в новых shadow root.
+ *
+ * @returns {void}
+ */
 function startAdMarkerHiding() {
     const run = () => {
         try {

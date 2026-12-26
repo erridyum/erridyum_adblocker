@@ -11,49 +11,93 @@ import {
     t
 } from "../shared/i18n.js";
 
-// Адрес для обратной связи
+/** Адрес для обратной связи. */
 const FEEDBACK_EMAIL = "erridyum@mail.ru";
 
-// Публичный репозиторий проекта: открывается из попапа.
+/** Публичный репозиторий проекта: открывается из попапа. */
 const GITHUB_URL = "https://github.com/erridyum/erridyum_adblocker";
 
-// Новое issue в публичном репозитории.
+/** Новое issue в публичном репозитории. */
 const ISSUES_URL = "https://github.com/erridyum/erridyum_adblocker/issues/new";
 
-// Страница отзывов расширения в Chrome Web Store.
+/** Страница отзывов расширения в Chrome Web Store. */
 const REVIEW_URL = "https://chromewebstore.google.com/detail/erridyum-adblocker/lifalalbdjhnbpidiebnmjdcmpoalojm/reviews";
 
-// Хэш-роуты popup: главный экран и настройки.
+/** Хэш-роут главного экрана popup. */
 const ROUTE_MAIN = "#/";
+
+/** Хэш-роут экрана настроек popup. */
 const ROUTE_SETTINGS = "#/settings";
 
-// Алиас для getElementById
+/**
+ * Алиас для document.getElementById.
+ *
+ * @param {string} id - идентификатор элемента в разметке popup
+ * @returns {HTMLElement|null} найденный элемент или null
+ */
 const getElementById = (id) => document.getElementById(id);
 
-/** @param {string} id @returns {HTMLInputElement} */
+/**
+ * Типизированный getElementById для полей ввода.
+ *
+ * @param {string} id - идентификатор элемента в разметке popup
+ * @returns {HTMLInputElement} поле ввода с этим id
+ */
 const getInput = (id) => /** @type {HTMLInputElement} */ (getElementById(id));
 
-/** @param {string} id @returns {HTMLButtonElement} */
+/**
+ * Типизированный getElementById для кнопок.
+ *
+ * @param {string} id - идентификатор элемента в разметке popup
+ * @returns {HTMLButtonElement} кнопка с этим id
+ */
 const getButton = (id) => /** @type {HTMLButtonElement} */ (getElementById(id));
 
-/** @param {string} id @returns {HTMLImageElement} */
+/**
+ * Типизированный getElementById для картинок.
+ *
+ * @param {string} id - идентификатор элемента в разметке popup
+ * @returns {HTMLImageElement} картинка с этим id
+ */
 const getImage = (id) => /** @type {HTMLImageElement} */ (getElementById(id));
 
+/** Домен активной вкладки; null, если адрес не определён. */
 let currentDomain = null;
+
+/** URL активной вкладки на момент открытия popup. */
 let currentUrl = null;
+
+/** Версия расширения из manifest.json. */
 let currentVersion = null;
+
+/** Белый список доменов, полученный от service worker. */
 let currentWhitelist = [];
+
+/** Число своих правил для текущего домена. */
 let currentUserRuleCount = 0;
 
 // Состояние searchable-select.
+
+/** Текст поиска в searchable-select языка. */
 let languageQuery = "";
+
+/** Индекс активного пункта в отфильтрованном списке языков. */
 let activeLanguageIndex = -1;
+
+/** Языки, прошедшие фильтр по поисковой строке. */
 let filteredLanguages = LANGUAGE_META;
 
 // ------------------------------------------------------------
 // Загрузка состояния
 // ------------------------------------------------------------
 
+/**
+ * Загружает состояние из service worker: домен, флаг включения и
+ * белый список, затем обновляет интерфейс. Побочно записывает
+ * currentDomain, currentUrl, currentWhitelist и число своих правил.
+ *
+ * @returns {Promise<void>}
+ */
 async function loadState() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -82,6 +126,11 @@ async function loadState() {
     }
 }
 
+/**
+ * Читает версию из manifest.json и выводит её в подпись попапа.
+ *
+ * @returns {void}
+ */
 function loadVersion() {
     const manifest = chrome.runtime.getManifest();
     currentVersion = manifest.version;
@@ -92,10 +141,24 @@ function loadVersion() {
 // Белый список
 // ------------------------------------------------------------
 
+/**
+ * Обновляет подпись под переключателем блокировки.
+ *
+ * @param {boolean} enabled - текущее состояние блокировки
+ * @returns {void}
+ */
 function updateToggleLabel(enabled) {
     getElementById("toggle-label").textContent = t(enabled ? "toggleOn" : "toggleOff");
 }
 
+/**
+ * Перерисовывает белый список в попапе: на каждый домен создаёт
+ * пункт списка с кнопкой удаления (шлёт POPUP_WHITELIST_REMOVE).
+ * Показывает заглушку, если список пуст.
+ *
+ * @param {string[]} list - домены белого списка
+ * @returns {void}
+ */
 function renderWhitelist(list) {
     const ul = getElementById("whitelist");
     const empty = getElementById("whitelist-empty");
@@ -126,6 +189,13 @@ function renderWhitelist(list) {
     }
 }
 
+/**
+ * Настраивает кнопку добавления текущего домена: отключает её,
+ * если домен неизвестен или уже в списке, и подбирает текст.
+ *
+ * @param {string[]} whitelist - домены белого списка
+ * @returns {void}
+ */
 function updateAddButton(whitelist) {
     const btn = getButton("add-current");
 
@@ -148,10 +218,21 @@ function updateAddButton(whitelist) {
 // Мои правила (пикер)
 // ------------------------------------------------------------
 
+/**
+ * Включает кнопку пикера только при известном домене.
+ *
+ * @returns {void}
+ */
 function updatePickerButton() {
     getButton("block-element").disabled = !currentDomain;
 }
 
+/**
+ * Считает свои правила для текущего домена и обновляет счётчик.
+ * Читает карту правил из chrome.storage.local.
+ *
+ * @returns {Promise<void>}
+ */
 async function loadUserRulesCount() {
     if (!currentDomain) {
         currentUserRuleCount = 0;
@@ -172,10 +253,20 @@ async function loadUserRulesCount() {
     updateRulesCount();
 }
 
+/**
+ * Выводит число своих правил в счётчик попапа.
+ *
+ * @returns {void}
+ */
 function updateRulesCount() {
     getElementById("rules-count").textContent = String(currentUserRuleCount);
 }
 
+/**
+ * Открывает страницу «Мои правила» в новой вкладке.
+ *
+ * @returns {void}
+ */
 function openRulesPage() {
     void chrome.tabs.create({
         url: chrome.runtime.getURL("pages/rules.html")
@@ -183,7 +274,11 @@ function openRulesPage() {
 }
 
 /**
- * @param {unknown} error
+ * Показывает в попапе короткое сообщение об ошибке пикера:
+ * только первую фразу, чтобы текст влез в блок.
+ *
+ * @param {unknown} error - ошибка или строка с текстом
+ * @returns {void}
  */
 function showPickerError(error) {
     const box = getElementById("picker-error");
@@ -194,12 +289,23 @@ function showPickerError(error) {
     box.hidden = false;
 }
 
+/**
+ * Скрывает и очищает блок ошибки пикера.
+ *
+ * @returns {void}
+ */
 function hidePickerError() {
     const box = getElementById("picker-error");
     box.hidden = true;
     box.textContent = "";
 }
 
+/**
+ * Отправляет в content script запрос на запуск пикера и закрывает
+ * попап, чтобы он не перекрывал страницу с выбором элемента.
+ *
+ * @returns {Promise<void>}
+ */
 async function startElementPicker() {
     hidePickerError();
 
@@ -233,10 +339,21 @@ async function startElementPicker() {
 // Кнопка перезагрузки страницы
 // ------------------------------------------------------------
 
+/**
+ * Показывает кнопку перезагрузки страницы: она нужна после
+ * смены настроек, чтобы применить их к вкладке.
+ *
+ * @returns {void}
+ */
 function showReloadButton() {
     getElementById("reload-page").style.display = "block";
 }
 
+/**
+ * Перезагружает активную вкладку и закрывает попап.
+ *
+ * @returns {Promise<void>}
+ */
 async function reloadActiveTab() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -253,6 +370,12 @@ async function reloadActiveTab() {
 // Действия пользователя
 // ------------------------------------------------------------
 
+/**
+ * Переключает блокировку через service worker. При ошибке
+ * откатывает чекбокс в исходное состояние.
+ *
+ * @returns {Promise<void>}
+ */
 async function toggleEnabled() {
     const toggle = getInput("enabled-toggle");
     const checked = toggle.checked;
@@ -276,6 +399,12 @@ async function toggleEnabled() {
     }
 }
 
+/**
+ * Добавляет домен активной вкладки в белый список и перерисовывает
+ * список и кнопки; показывает кнопку перезагрузки.
+ *
+ * @returns {Promise<void>}
+ */
 async function addCurrent() {
     if (!currentDomain) return;
 
@@ -296,6 +425,13 @@ async function addCurrent() {
     }
 }
 
+/**
+ * Удаляет домен из белого списка и перерисовывает список и кнопки;
+ * показывает кнопку перезагрузки.
+ *
+ * @param {string} domain - домен для удаления
+ * @returns {Promise<void>}
+ */
 async function removeDomain(domain) {
     try {
         const res = await chrome.runtime.sendMessage({
@@ -318,6 +454,13 @@ async function removeDomain(domain) {
 // Язык интерфейса: searchable select с флагами
 // ------------------------------------------------------------
 
+/**
+ * Приводит строку к виду для поиска: нижний регистр и удаление
+ * диакритики (é → e), чтобы поиск не зависел от раскладки.
+ *
+ * @param {string} value - исходная строка
+ * @returns {string} нормализованная строка
+ */
 function normalizeForSearch(value) {
     return value
         .toLowerCase()
@@ -325,6 +468,14 @@ function normalizeForSearch(value) {
         .replace(/[\u0300-\u036f]/g, "");
 }
 
+/**
+ * Проверяет, подходит ли язык под поисковую строку: ищет по
+ * названию, английскому названию и коду.
+ *
+ * @param {{ code: string, label: string, english: string, flag: string }} meta - метаданные языка
+ * @param {string} query - нормализованная поисковая строка
+ * @returns {boolean} true, если язык нужно показывать
+ */
 function matchesLanguage(meta, query) {
     if (!query) return true;
     const haystack = normalizeForSearch(
@@ -333,10 +484,23 @@ function matchesLanguage(meta, query) {
     return haystack.includes(query);
 }
 
+/**
+ * Находит метаданные языка по коду; при промахе возвращает
+ * первый язык списка.
+ *
+ * @param {string} code - код языка из LANGUAGE_CODES
+ * @returns {{ code: string, label: string, english: string, flag: string }} метаданные языка
+ */
 function languageMeta(code) {
     return LANGUAGE_META.find((meta) => meta.code === code) || LANGUAGE_META[0];
 }
 
+/**
+ * Обновляет кнопку выбора языка: флаг и название.
+ *
+ * @param {string} language - код выбранного языка
+ * @returns {void}
+ */
 function renderLanguageTrigger(language) {
     const meta = languageMeta(language);
     const flag = getImage("language-trigger-flag");
@@ -345,6 +509,13 @@ function renderLanguageTrigger(language) {
     getElementById("language-trigger-label").textContent = meta.label;
 }
 
+/**
+ * Перерисовывает список языков с учётом поисковой строки и
+ * подсвечивает активный пункт. Побочно обновляет filteredLanguages
+ * и activeLanguageIndex; для пустого результата рисует заглушку.
+ *
+ * @returns {void}
+ */
 function renderLanguageOptions() {
     const list = getElementById("language-options");
     list.innerHTML = "";
@@ -408,6 +579,12 @@ function renderLanguageOptions() {
     updateActiveOption();
 }
 
+/**
+ * Подсвечивает активный пункт списка языков, выставляет
+ * aria-activedescendant у поля поиска и прокручивает пункт в вид.
+ *
+ * @returns {void}
+ */
 function updateActiveOption() {
     const list = getElementById("language-options");
     const items = list.querySelectorAll(".lang-option");
@@ -426,6 +603,12 @@ function updateActiveOption() {
     }
 }
 
+/**
+ * Открывает панель выбора языка: сбрасывает поиск, ставит активным
+ * текущий язык, рендерит список и передаёт фокус полю поиска.
+ *
+ * @returns {void}
+ */
 function openLanguagePanel() {
     const panel = getElementById("language-panel");
     if (!panel.hidden) return;
@@ -444,6 +627,11 @@ function openLanguagePanel() {
     getElementById("language-search").focus();
 }
 
+/**
+ * Закрывает панель выбора языка и сбрасывает состояние поиска.
+ *
+ * @returns {void}
+ */
 function closeLanguagePanel() {
     const panel = getElementById("language-panel");
     if (panel.hidden) return;
@@ -454,6 +642,12 @@ function closeLanguagePanel() {
     activeLanguageIndex = -1;
 }
 
+/**
+ * Сдвигает активный пункт списка языков с переходом через границы.
+ *
+ * @param {number} delta - на сколько пунктов сдвинуть: 1 вниз, -1 вверх
+ * @returns {void}
+ */
 function moveActiveOption(delta) {
     if (filteredLanguages.length === 0) return;
     activeLanguageIndex += delta;
@@ -462,12 +656,26 @@ function moveActiveOption(delta) {
     updateActiveOption();
 }
 
+/**
+ * Обрабатывает ввод в поиске языков: нормализует строку и
+ * перерисовывает список.
+ *
+ * @param event - событие input поля поиска
+ * @returns {void}
+ */
 function onLanguageSearchInput(event) {
     languageQuery = normalizeForSearch(event.target.value.trim());
     activeLanguageIndex = 0;
     renderLanguageOptions();
 }
 
+/**
+ * Клавиатурная навигация по списку языков: стрелки двигают активный
+ * пункт, Enter выбирает язык, Escape закрывает панель.
+ *
+ * @param {KeyboardEvent} event - событие keydown поля поиска
+ * @returns {void}
+ */
 function onLanguageSearchKeyDown(event) {
     if (event.key === "ArrowDown") {
         event.preventDefault();
@@ -486,6 +694,13 @@ function onLanguageSearchKeyDown(event) {
     }
 }
 
+/**
+ * Сохраняет выбранный язык в storage, применяет его и закрывает
+ * панель. Неподдерживаемый код игнорируется.
+ *
+ * @param {string} language - код языка из LANGUAGE_CODES
+ * @returns {Promise<void>}
+ */
 async function selectLanguage(language) {
     if (!LANGUAGE_CODES.includes(language)) return;
 
@@ -504,6 +719,9 @@ async function selectLanguage(language) {
  * Применяет язык ко всем статическим и динамическим текстам.
  * Повторный рендер белого списка нужен из-за title/aria-label
  * у кнопок удаления.
+ *
+ * @param {string} language - код применяемого языка
+ * @returns {void}
  */
 function applyLanguage(language) {
     setCurrentLanguage(language);
@@ -520,6 +738,12 @@ function applyLanguage(language) {
     }
 }
 
+/**
+ * Навешивает обработчики searchable-select: открытие и закрытие
+ * панели, поиск, клавиатуру и клик мимо панели.
+ *
+ * @returns {void}
+ */
 function setupLanguageSelect() {
     const trigger = getElementById("language-trigger");
 
@@ -550,16 +774,34 @@ function setupLanguageSelect() {
 // Роутинг popup (#/ и #/settings)
 // ------------------------------------------------------------
 
+/**
+ * Текущий хэш-роут popup; всё, что не настройки, считается
+ * главным экраном.
+ *
+ * @returns {string} ROUTE_SETTINGS или ROUTE_MAIN
+ */
 function getRoute() {
     return window.location.hash === ROUTE_SETTINGS ? ROUTE_SETTINGS : ROUTE_MAIN;
 }
 
+/**
+ * Показывает нужный экран popup и скрывает второй.
+ *
+ * @param {string} route - роут из getRoute()
+ * @returns {void}
+ */
 function showRoute(route) {
     const isSettings = route === ROUTE_SETTINGS;
     getElementById("view-main").hidden = isSettings;
     getElementById("view-settings").hidden = !isSettings;
 }
 
+/**
+ * Подключает роутер: кнопки перехода в настройки и обратно,
+ * реакцию на hashchange и первичную отрисовку экрана.
+ *
+ * @returns {void}
+ */
 function setupRouter() {
     getElementById("open-settings").addEventListener("click", () => {
         window.location.hash = ROUTE_SETTINGS;
@@ -575,19 +817,39 @@ function setupRouter() {
 // Обратная связь
 // ------------------------------------------------------------
 
+/**
+ * Собирает mailto-ссылку для письма в поддержку.
+ *
+ * @param {string} subject - тема письма
+ * @param {string} body - текст письма
+ * @returns {string} mailto-ссылка с закодированными темой и текстом
+ */
 function buildMailtoLink(subject, body) {
     const encodedSubject = encodeURIComponent(subject);
     const encodedBody = encodeURIComponent(body);
     return `mailto:${FEEDBACK_EMAIL}?subject=${encodedSubject}&body=${encodedBody}`;
 }
 
-// Внешние ссылки открываем в новой вкладке: в попапе target="_blank" закрывает
-// попап, а href="#" ещё и прыгает в hash-роут.
+/**
+ * Открывает внешнюю ссылку в новой вкладке. В попапе target="_blank"
+ * закрывает его, а href="#" прыгает в hash-роут, поэтому клик
+ * перехватывается и ссылка открывается через chrome.tabs.
+ *
+ * @param {Event} e - событие клика по ссылке
+ * @param {string} url - адрес, который нужно открыть
+ * @returns {void}
+ */
 function openExternal(e, url) {
     e.preventDefault();
     chrome.tabs.create({ url });
 }
 
+/**
+ * Открывает почтовый клиент с заготовкой письма об ошибке:
+ * версия расширения и адрес текущей страницы.
+ *
+ * @returns {void}
+ */
 function openBugReport() {
     const body = t("mailBody", {
         version: currentVersion || "?",
@@ -598,6 +860,13 @@ function openBugReport() {
     window.location.href = link;
 }
 
+/**
+ * Копирует адрес поддержки в буфер обмена и на время меняет текст
+ * ссылки на «Скопировано», затем возвращает исходный.
+ *
+ * @param e - событие клика по ссылке с адресом
+ * @returns {Promise<void>}
+ */
 async function copyEmail(e) {
     e.preventDefault();
 
@@ -640,6 +909,12 @@ getElementById("feedback-review").addEventListener("click", (e) => openExternal(
 getElementById("feedback-github").addEventListener("click", (e) => openExternal(e, GITHUB_URL));
 getElementById("feedback-issues").addEventListener("click", (e) => openExternal(e, ISSUES_URL));
 
+/**
+ * Точка входа попапа: применяет язык, настраивает select и роутер,
+ * подставляет версию и загружает состояние из service worker.
+ *
+ * @returns {Promise<void>}
+ */
 async function init() {
     const language = await getLanguage();
     setCurrentLanguage(language);

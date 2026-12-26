@@ -153,7 +153,7 @@ function assertIdRanges(adsCount, exceptionsCount) {
  * @param {Array} pathDnr       - правила Этапа 3
  * @param {Array} simpleDnr     - правила Этапа 1
  * @param {Array} exceptionDnr  - правила Этапа 5
- * @returns {{ ads: Array, exceptions: Array }}
+ * @returns {{ ads: Array, exceptions: Array }} массивы блокирующих и allow-правил с финальными id
  */
 export function applyQuotas(modifierDnr, pathDnr, simpleDnr, exceptionDnr) {
     console.log(`\n[quota] stage 2: ${QUOTA_STAGE_2}`);

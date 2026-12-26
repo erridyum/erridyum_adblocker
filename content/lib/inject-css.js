@@ -25,7 +25,10 @@
    доступны другим файлам из manifest.json.
    ============================================================ */
 
+/** id <style> с domain-specific селекторами. */
 const STYLE_ID = "erridyum-domain-cosmetic";
+
+/** id <style> с исключениями #@# (display: revert). */
 const EXCLUDE_STYLE_ID = "erridyum-domain-exclude";
 
 // ⚠️ Типы сообщений дублируют shared/messages.js → MSG.CS_GET_DOMAIN_SELECTORS
@@ -98,18 +101,15 @@ function applyStyleSheet(id, selectors, declaration) {
     if (target) target.appendChild(style);
 }
 
-/**
- * Обновляет селекторы и исключения для нового URL, если он изменился.
- *
- * URL помечается обработанным только после успешного ответа service
- * worker. Если запрос упал, state.currentUrl не меняется и через
- * секунду выполняется повторная попытка: иначе страница осталась бы
- * без селекторов до следующей навигации.
- *
- * @param {string} url
- */
+/** Таймер повторного запроса селекторов после ошибки service worker. */
 let refreshRetryTimer = null;
 
+/**
+ * Планирует повторный refreshSelectors через секунду.
+ * Повтор не дублируется, пока таймер уже запущен.
+ *
+ * @returns {void}
+ */
 function scheduleRefreshRetry() {
     if (refreshRetryTimer) return;
     refreshRetryTimer = setTimeout(() => {
@@ -118,6 +118,17 @@ function scheduleRefreshRetry() {
     }, 1000);
 }
 
+/**
+ * Обновляет селекторы и исключения для нового URL, если он изменился.
+ *
+ * URL помечается обработанным только после успешного ответа service
+ * worker. Если запрос упал, state.currentUrl не меняется и через
+ * секунду выполняется повторная попытка: иначе страница осталась бы
+ * без селекторов до следующей навигации.
+ *
+ * @param {string} url - адрес страницы
+ * @returns {Promise<void>}
+ */
 async function refreshSelectors(url) {
     if (url === state.currentUrl) return;
 

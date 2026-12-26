@@ -7,11 +7,21 @@ import { east } from "./source/east.js";
 import { central } from "./source/central.js";
 import { west } from "./source/west.js";
 
+/** Абсолютный путь к текущему файлу (store-descriptions/generate.js). */
 const __filename = fileURLToPath(import.meta.url);
+
+/** Абсолютный путь к папке store-descriptions/. */
 const __dirname = path.dirname(__filename);
 
+/** Все описания из source/*.js, объединённые по коду языка. */
 const DESCRIPTIONS = { ...east, ...central, ...west };
 
+/**
+ * Собирает текст описания для одного языка из блока исходников.
+ *
+ * @param {{intro: string, features: string[], steps: string[], privacy: string}} item - тексты описания для языка
+ * @returns {string} готовый текст: заголовок, возможности, шаги, приватность и контакты
+ */
 function buildText(item) {
     const lines = [
         `erridyum AdBlocker — ${item.intro}`,
@@ -28,7 +38,10 @@ function buildText(item) {
     return lines.join("\n") + "\n";
 }
 
+/** Счётчик сгенерированных файлов (должен быть 44). */
 let count = 0;
+
+/** Тексты всех языков для сводного файла ALL.txt. */
 const blocks = [];
 
 for (const [code, item] of Object.entries(DESCRIPTIONS)) {

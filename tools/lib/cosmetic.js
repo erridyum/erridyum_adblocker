@@ -91,7 +91,7 @@ export function selectCosmeticRules(cosmeticRules) {
  *   cssText: string,
  *   domainMap: Object<string, string[]>,
  *   domainExclude: Object<string, string[]>
- * }}
+ * }} CSS-текст, карта селекторов по доменам и карта исключений #@#
  */
 export function cosmeticRulesToCss(rules) {
     const generalSelectors = [];
