@@ -77,6 +77,19 @@ export default [
         languageOptions: { globals: { refreshSelectors: "readonly" } }
     },
     {
+        files: ["content/lib/ad-markers.js"],
+        languageOptions: {
+            globals: {
+                isStructuralElement: "readonly",
+                isInsidePlayer: "readonly",
+                containsPlayerDeep: "readonly",
+                collectShadowHosts: "readonly",
+                shadowHasPlayer: "readonly",
+                playerShadowHosts: "readonly"
+            }
+        }
+    },
+    {
         files: ["content/lib/observer.js"],
         languageOptions: {
             globals: {

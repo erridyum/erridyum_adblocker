@@ -5,7 +5,16 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/).
 Версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
-## [Unreleased]
+## [1.5.0] — 2026-12-27
+
+### Added
+
+- **Пикер работает внутри iframe.** Пикер и применение `userBlockRules` вынесены в отдельный frame-слой (`content/lib/element-guards.js` + `content/lib/picker.js`, `all_frames: true`); основные content scripts (text-hiding, observer, авто-скип, domain-косметика) по-прежнему работают только в основном документе. Запуск идёт из popup через service worker во все фреймы, остановка после выбора или Escape — тоже через service worker; активная сессия хранится в `chrome.storage.session` (`background/lib/picker-session.js`). Фрейм, загрузившийся после выбора, сессию не подхватывает; загрузившийся во время выбора — подхватывает и останавливается вместе со всеми. Правило из iframe сохраняется под hostname этого iframe (например, `e.mail.ru`) и применяется в нём после перезагрузки. Guard-проверки плеера и структурных элементов вынесены в общий `element-guards.js` и работают в кадрах; text-hiding в кадры не попадает. Подсветка в остальных фреймах скрывается при переходе курсора в новый фрейм. Секундный таймер проверки hostname остался только в верхнем фрейме. Новые сообщения: `popup→sw:startPicker`, `sw→cs:startPicker|stopPicker|pickerHover`, `cs→sw:getPickerState|pickerStopped|pickerHover`; старое `popup→cs:startPicker` удалено. Разрешения и формат `userBlockRules` не менялись.
+
+### Fixed
+
+- **Mail.ru: правая рекламная колонка снова не скрывалась.** В вёрстке ширина колонки сменилась с 240px на 160px, а правила в `SITE_CSS` и `domain-cosmetic.js` были привязаны к `240px`. Теперь проверяется сам факт инлайновой ширины (`style="width: …"`), а не конкретное значение: селектор `:has(> [style*="width"])` и поиск `:scope > [style*="width"]` в content script. Правило по-прежнему host-scoped для mail.ru и работает в iframe.
+- **Mail.ru: нативная карточка с подписью «Рекламное объявление» не скрывалась.** У этого слота нет `data-promo-id="right-column-noads"`, а разметка снова использует `sc-mokbna`, `sc-hvsfq5`, `sc-1v5ykgi` и `sc-11jeste`. В `SITE_CSS` возвращены host-scoped правила по этим классам (text-hiding по метке видит только основной документ, в подфреймах он не выполняется) и добавлено скрытие внешней обёртки слота с `height: 100px; position: absolute; width: 100%`, также привязанное к метке.
 
 ## [1.4.0] — 2026-12-26
 

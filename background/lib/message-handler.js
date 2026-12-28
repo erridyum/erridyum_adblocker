@@ -9,6 +9,10 @@
    Сообщения:
    - cs→sw:getDomainSelectors  ← content script просит селекторы
    - cs→sw:getDomainExclude    ← content script просит исключения (#@#)
+   - cs→sw:getPickerState      ← фрейм спрашивает активную сессию пикера
+   - cs→sw:pickerStopped       ← фрейм закончил выбор элемента
+   - cs→sw:pickerHover         ← курсор перешёл в другой фрейм
+   - popup→sw:startPicker      ← popup просит запустить пикер во всех фреймах
    - popup→sw:getState          ← popup просит состояние
    - popup→sw:setEnabled        ← popup переключает вкл/выкл
    - popup→sw:whitelistAdd      ← popup добавляет сайт в белый список
@@ -33,6 +37,11 @@ import {
     loadCosmeticExclude,
     findSelectorsForDomain
 } from "./cosmetic-map.js";
+import {
+    getPickerSession,
+    startPickerSession,
+    stopPickerSession
+} from "./picker-session.js";
 
 /**
  * Сообщение от popup или content script.
@@ -42,6 +51,9 @@ import {
  * @property {string} [url] - адрес страницы
  * @property {boolean} [value] - новое состояние для setEnabled
  * @property {string} [domain] - домен для белого списка
+ * @property {number} [tabId] - id вкладки для запуска пикера
+ * @property {string} [sessionId] - id сессии пикера
+ * @property {string} [frameToken] - токен фрейма для hover-сообщений
  */
 
 /**
@@ -80,6 +92,22 @@ export function registerMessageHandler() {
 
                     case MSG.CS_GET_DOMAIN_EXCLUDE:
                         await handleGetDomainExclude(msg, sendResponse);
+                        return;
+
+                    case MSG.CS_GET_PICKER_STATE:
+                        await handleGetPickerState(sender, sendResponse);
+                        return;
+
+                    case MSG.CS_PICKER_STOPPED:
+                        await handlePickerStopped(msg, sender, sendResponse);
+                        return;
+
+                    case MSG.CS_PICKER_HOVER:
+                        await handlePickerHover(msg, sender, sendResponse);
+                        return;
+
+                    case MSG.POPUP_START_PICKER:
+                        await handleStartPicker(msg, sendResponse);
                         return;
 
                     case MSG.POPUP_GET_STATE:
@@ -161,6 +189,90 @@ async function handleGetDomainExclude(msg, sendResponse) {
 
     const exclude = findSelectorsForDomain(map, hostname);
     sendResponse({ exclude });
+}
+
+/**
+ * cs→sw:getPickerState — сообщает фрейму активную сессию пикера его
+ * вкладки. Нужен фреймам, которые загрузились после запуска пикера:
+ * после выбора в другом фрейме сессия уже очищена, и поздний запуск
+ * не включает пикер.
+ *
+ * @param {chrome.runtime.MessageSender} sender
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
+async function handleGetPickerState(sender, sendResponse) {
+    const tabId = sender.tab && typeof sender.tab.id === "number"
+        ? sender.tab.id
+        : -1;
+    const sessionId = await getPickerSession(tabId);
+    sendResponse({ sessionId });
+}
+
+/**
+ * cs→sw:pickerStopped — фрейм завершил сессию пикера (выбор элемента
+ * или Escape). Останавливает оставшиеся фреймы и очищает сессию.
+ * Повторное сообщение для уже закрытой сессии игнорируется.
+ *
+ * @param {RuntimeMessage} msg
+ * @param {chrome.runtime.MessageSender} sender
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
+async function handlePickerStopped(msg, sender, sendResponse) {
+    const tabId = sender.tab && typeof sender.tab.id === "number"
+        ? sender.tab.id
+        : -1;
+    const sessionId = typeof msg.sessionId === "string" ? msg.sessionId : "";
+    const stopped = await stopPickerSession(tabId, sessionId);
+    sendResponse({ ok: true, stopped });
+}
+
+/**
+ * cs→sw:pickerHover — курсор вошёл в этот фрейм. Рассылает остальным
+ * фреймам команду спрятать их подсветку, чтобы рамка не замирала
+ * на элементе, из которого курсор уже ушёл. Отправитель узнаёт своё
+ * сообщение по frameToken и игнорирует его.
+ *
+ * @param {RuntimeMessage} msg
+ * @param {chrome.runtime.MessageSender} sender
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
+async function handlePickerHover(msg, sender, sendResponse) {
+    const tabId = sender.tab && typeof sender.tab.id === "number"
+        ? sender.tab.id
+        : -1;
+    const sessionId = typeof msg.sessionId === "string" ? msg.sessionId : "";
+    if (!sessionId) { sendResponse(null); return; }
+
+    const current = await getPickerSession(tabId);
+    if (current !== sessionId) { sendResponse(null); return; }
+
+    try {
+        await chrome.tabs.sendMessage(tabId, {
+            type: MSG.SW_PICKER_HOVER,
+            sessionId,
+            frameToken: typeof msg.frameToken === "string" ? msg.frameToken : ""
+        });
+    } catch (e) {
+        // Фреймов-получателей уже нет — сессия всё равно остаётся активной.
+    }
+    sendResponse({ ok: true });
+}
+
+/**
+ * popup→sw:startPicker — запускает пикер во всех фреймах вкладки.
+ * Сессия хранится в chrome.storage.session; при ошибке отправки
+ * возвращается ok:false и текст ошибки для popup.
+ *
+ * @param {RuntimeMessage} msg
+ * @param {SendResponse} sendResponse
+ * @returns {Promise<void>}
+ */
+async function handleStartPicker(msg, sendResponse) {
+    const tabId = typeof msg.tabId === "number" ? msg.tabId : -1;
+    sendResponse(await startPickerSession(tabId));
 }
 
 /**

@@ -3,7 +3,7 @@
   "minimum_chrome_version": "105",
   "default_locale": "en",
   "name": "__MSG_appName__",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "__MSG_appDescription__",
   "icons": {
     "16": "icons/icon16.png",
@@ -29,12 +29,21 @@
         "content/lib/state.js",
         "content/lib/inject-css.js",
         "content/lib/spa.js",
+        "content/lib/element-guards.js",
         "content/lib/ad-markers.js",
         "content/lib/observer.js",
         "content/lib/auto-skip.js",
-        "content/lib/picker.js",
         "content/domain-cosmetic.js"
       ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["*://*/*"],
+      "js": [
+        "content/lib/element-guards.js",
+        "content/lib/picker.js"
+      ],
+      "all_frames": true,
       "run_at": "document_start"
     }
   ],

@@ -301,8 +301,9 @@ function hidePickerError() {
 }
 
 /**
- * Отправляет в content script запрос на запуск пикера и закрывает
- * попап, чтобы он не перекрывал страницу с выбором элемента.
+ * Просит service worker запустить пикер во всех фреймах активной
+ * вкладки и закрывает попап, чтобы он не перекрывал страницу
+ * с выбором элемента.
  *
  * @returns {Promise<void>}
  */
@@ -322,9 +323,17 @@ async function startElementPicker() {
             return;
         }
 
-        await chrome.tabs.sendMessage(tab.id, {
-            type: MSG.POPUP_START_PICKER
+        const response = await chrome.runtime.sendMessage({
+            type: MSG.POPUP_START_PICKER,
+            tabId: tab.id
         });
+
+        if (!response || !response.ok) {
+            showPickerError(response && response.error
+                ? response.error
+                : "picker failed");
+            return;
+        }
 
         // Попап закрываем сразу: иначе он перекрывает страницу, на
         // которой нужно выбрать элемент.

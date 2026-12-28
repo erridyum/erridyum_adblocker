@@ -59,10 +59,28 @@ const SITE_CSS = [
             '.fullscreen-ad-wrapper, [id^="ssp-b-"] { display: none !important; }',
             // Правый рекламный блок с кнопкой «Убрать рекламу». Классы
             // у него — хеши CSS-модулей и меняются от сборки к сборке,
-            // а data-promo-id и колонка width: 240px стабильны. Правило
-            // применяется и к iframe: site CSS вставляется в подфреймы
-            // отдельным вызовом.
-            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="240px"]) { display: none !important; }',
+            // а data-promo-id и колонка с инлайновой шириной стабильны.
+            // Ширина колонки зависит от вёрстки (встречались 160px и
+            // 240px), поэтому проверяем только наличие width, а не
+            // конкретное значение. Правило применяется и к iframe:
+            // site CSS вставляется в подфреймы отдельным вызовом.
+            'div:has(> div > [data-promo-id="right-column-noads"]):has(> [style*="width"]) { display: none !important; }',
+            // Нативные карточки Mail.ru. Классы sc-* — styled-components;
+            // в 1.2.2 эти правила убирали как устаревшие, но карточки
+            // снова размечены sc-mokbna («Рекламное объявление»),
+            // sc-hvsfq5, sc-1v5ykgi и sc-11jeste. Text-hiding в iframe
+            // не работает (там только frame-слой пикера), поэтому
+            // текстовый маркер «Рекламное объявление» там не
+            // срабатывает — нужен CSS уровня site CSS.
+            // :has() по метке не даёт скрыть обычные блоки без рекламы.
+            '[class*="sc-hvsfq5"]:has([class*="sc-mokbna"]) { display: none !important; }',
+            '[class*="sc-1v5ykgi"]:has([class*="sc-mokbna"]) { display: none !important; }',
+            '[class*="sc-11jeste"]:has([class*="sc-mokbna"]) { display: none !important; }',
+            // Внешняя обёртка нативного слота: 100px на всю ширину,
+            // абсолютное позиционирование. Без неё после скрытия
+            // карточки остаётся пустая полоса. Метка та же, поэтому
+            // правило не затрагивает обычные 100px-контейнеры без рекламы.
+            'div[style*="height: 100px"][style*="position: absolute"][style*="width: 100%"]:has([class*="sc-mokbna"]) { display: none !important; }',
             // Промо-уведомления Mail.ru: стек mini-notify-stack с карточкой
             // DivKit и подписью «Реклама. ООО ВК…». У промо id начинается
             // с wsconf-, а картинка закрытия лежит в /static/octavius/
@@ -160,8 +178,10 @@ function isForbiddenHost(url) {
  *    который загрузится позже. Поэтому на onCommitted подфрейма
  *    вставляем site CSS отдельным вызовом с frameIds: [frameId].
  *
- * 3. Content scripts (content/*.js) в iframe НЕ работают: в manifest.json
- *    нет all_frames. Поэтому в iframe работает только CSS.
+ * 3. Основные content scripts в iframe не работают: в manifest.json
+ *    нет all_frames. В подфреймах есть только frame-слой пикера
+ *    (element-guards + picker), поэтому text-hiding и observer там
+ *    не запускаются, и для рекламы в iframe нужен CSS.
  *
  * @param {chrome.webNavigation.WebNavigationTransitionCallbackDetails} details - событие onCommitted с полями url, tabId и frameId
  * @returns {Promise<void>} завершается после вставки CSS

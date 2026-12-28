@@ -4,7 +4,8 @@
    Что делает:
    1. Инициализирует DNR (rulesets + whitelist-правила).
    2. Слушает изменения storage (enabled, whitelist).
-   3. Регистрирует слушателя навигации (для вставки CSS).
+   3. Регистрирует слушателя навигации (для вставки CSS) и сбрасывает
+      сессию пикера при переходе main_frame.
    4. Регистрирует обработчик сообщений от popup и content script.
 
    Что НЕ делает (вынесено в background/lib/):
@@ -29,6 +30,7 @@ import { syncDnrState } from "../shared/storage.js";
 import { handleCommitted } from "./lib/cosmetic-injector.js";
 import { registerMessageHandler } from "./lib/message-handler.js";
 import { registerYoutubeAdBlock } from "./lib/youtube-ads.js";
+import { stopPickerSession } from "./lib/picker-session.js";
 
 console.log("[erridyum_adblocker] service worker started");
 
@@ -64,6 +66,21 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // ------------------------------------------------------------
 chrome.webNavigation.onCommitted.addListener(
     handleCommitted,
+    {
+        url: [{ schemes: ["http", "https"] }]
+    }
+);
+
+// Переход main_frame сбрасывает активную сессию пикера: на новой
+// странице пикер не должен оживать сам по себе. Подфреймы сессию
+// не сбрасывают — загрузившийся iframe подхватывает активный выбор.
+chrome.webNavigation.onCommitted.addListener(
+    (details) => {
+        if (details.frameId !== 0) return;
+        stopPickerSession(details.tabId).catch((e) => {
+            console.error("[erridyum_adblocker] stopPickerSession failed:", e);
+        });
+    },
     {
         url: [{ schemes: ["http", "https"] }]
     }

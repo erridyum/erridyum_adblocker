@@ -5,15 +5,28 @@
    элемент и кликает. Селектор сохраняется в chrome.storage.local
    по домену и применяется через <style id="erridyum-user-rules">.
 
-   Экспортирует в глобальный контекст:
-   - startPicker()         — включить режим выбора;
-   - stopPicker()          — выключить режим выбора;
-   - applyUserRules()      — перечитать правила и обновить <style>;
-   - initUserRules()       — подписки и первичное применение.
+   Файл входит в отдельный frame-слой (manifest.json, all_frames)
+   вместе с element-guards.js. В iframe запускаются только пикер и
+   применение userBlockRules; text-hiding остаётся в основном
+   документе.
 
-   Зависимости (из других content-файлов):
+   Экспортирует в глобальный контекст:
+   - startPicker(sessionId) — включить режим выбора;
+   - stopPicker()           — выключить режим выбора локально;
+   - applyUserRules()       — перечитать правила и обновить <style>;
+   - initUserRules()        — подписки и первичное применение.
+
+   Зависимости (element-guards.js):
    - isStructuralElement(el) — структурный элемент, скрывать нельзя;
    - containsPlayerDeep(el)  — внутри элемента есть плеер.
+
+   Сессия пикера координируется через service worker:
+   - sw→cs:startPicker        — запуск во всех фреймах вкладки;
+   - sw→cs:stopPicker         — остановка после выбора/Escape;
+   - cs→sw:pickerStopped      — фрейм завершил сессию;
+   - cs→sw:getPickerState     — запрос активной сессии при загрузке;
+   - cs→sw:pickerHover / sw→cs:pickerHover — скрыть чужую подсветку
+     при переходе курсора в другой фрейм.
 
    ⚠️ Content scripts не поддерживают ESM. Все функции просто
    определяются в глобальном контексте, чтобы были доступны
@@ -30,6 +43,8 @@ const USER_RULES_STYLE_ID = "erridyum-user-rules";
 const USER_RULES_LIMIT = 200;
 /** Максимум сегментов :nth-of-type в генерируемом селекторе. */
 const USER_RULES_MAX_DEPTH = 5;
+/** Сколько последних остановленных сессий помнить для защиты от позднего старта. */
+const STOPPED_SESSION_LIMIT = 20;
 
 /**
  * @typedef {Object} UserRule
@@ -44,11 +59,18 @@ const USER_RULES_MAX_DEPTH = 5;
  */
 
 /**
- * ⚠️ Тип дублирует shared/messages.js → MSG.POPUP_START_PICKER.
- * Content scripts не поддерживают ESM, поэтому строка задана литералом.
- * При изменении типа — обновить здесь И в shared/messages.js.
+ * ⚠️ Типы дублируют shared/messages.js → MSG.SW_START_PICKER,
+ * MSG.SW_STOP_PICKER, MSG.SW_PICKER_HOVER, MSG.CS_PICKER_STOPPED,
+ * MSG.CS_GET_PICKER_STATE, MSG.CS_PICKER_HOVER.
+ * Content scripts не поддерживают ESM, поэтому строки заданы литералами.
+ * При изменении типов — обновить здесь И в shared/messages.js.
  */
-const MSG_START_PICKER = "popup→cs:startPicker";
+const MSG_START_PICKER = "sw→cs:startPicker";
+const MSG_STOP_PICKER = "sw→cs:stopPicker";
+const MSG_FRAME_HOVER = "sw→cs:pickerHover";
+const MSG_PICKER_STOPPED = "cs→sw:pickerStopped";
+const MSG_GET_PICKER_STATE = "cs→sw:getPickerState";
+const MSG_PICKER_HOVER = "cs→sw:pickerHover";
 
 /**
  * Хеши CSS-модулей: длинные числа, чистый hex и классы sc-/css-/jsx-.
@@ -109,8 +131,27 @@ let previewSelector = null;
 
 /** Включён ли режим выбора. */
 let pickerActive = false;
+/** id сессии пикера, активной в этом фрейме, или null. */
+let pickerSessionId = null;
+/** id сессии, запуск которой отложен до DOMContentLoaded. */
+let pendingPickerSessionId = null;
 /** Ждём ли DOMContentLoaded, чтобы запустить пикер. */
 let pickerWaitingForBody = false;
+
+/**
+ * Последние остановленные сессии. Защищают от позднего startPicker
+ * после stopPicker, если сообщения пришли не в том порядке.
+ *
+ * @type {string[]}
+ */
+const stoppedPickerSessions = [];
+
+/**
+ * Токен этого фрейма в текущей сессии. Нужен, чтобы отличить
+ * собственное hover-сообщение от сообщения другого фрейма.
+ */
+const PICKER_FRAME_TOKEN = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
 /** Курсор documentElement до включения пикера. */
 let pickerPreviousCursor = "";
 /** Последняя известная координата курсора по X. */
@@ -460,6 +501,33 @@ function updatePickerFromPoint() {
 }
 
 /**
+ * Видна ли подсветка пикера в этом фрейме.
+ *
+ * @returns {boolean}
+ */
+function isPickerOverlayShown() {
+    return Boolean(pickerOverlay && pickerOverlay.style.display === "block");
+}
+
+/**
+ * Сообщает service worker, что курсор вошёл в этот фрейм: остальные
+ * фреймы спрячут свою подсветку. Отправитель узнаёт своё сообщение
+ * по PICKER_FRAME_TOKEN и не прячет собственную рамку.
+ *
+ * @returns {void}
+ */
+function announcePickerHover() {
+    if (!pickerActive || !pickerSessionId) return;
+    void chrome.runtime.sendMessage({
+        type: MSG_PICKER_HOVER,
+        sessionId: pickerSessionId,
+        frameToken: PICKER_FRAME_TOKEN
+    }).catch((e) => {
+        console.warn("[erridyum_adblocker] picker hover report failed:", e);
+    });
+}
+
+/**
  * Запоминает позицию курсора и обновляет подсветку.
  *
  * @param {MouseEvent} event - событие mousemove
@@ -469,17 +537,45 @@ function onPickerMouseMove(event) {
     if (!pickerActive) return;
     lastMouseX = event.clientX;
     lastMouseY = event.clientY;
+    if (!isPickerOverlayShown()) announcePickerHover();
     updatePickerFromPoint();
 }
 
 /**
- * Пересчитывает подсветку после прокрутки страницы.
+ * Пересчитывает подсветку после прокрутки страницы. Скрытую
+ * подсветку не возвращает: курсор мог уйти в другой фрейм, и
+ * чужая прокрутка не должна воскрешать рамку.
  *
  * @returns {void}
  */
 function onPickerScroll() {
     if (!pickerActive) return;
+    if (!isPickerOverlayShown()) return;
     updatePickerFromPoint();
+}
+
+/**
+ * Прячет подсветку, когда курсор ушёл в другой документ (iframe)
+ * или за пределы окна: иначе рамка остаётся на последнем элементе.
+ * relatedTarget может быть самим iframe, элементом внутри
+ * same-origin iframe или null — все три случая считаются уходом.
+ *
+ * @param {MouseEvent} event - событие mouseout
+ * @returns {void}
+ */
+function onPickerMouseOut(event) {
+    if (!pickerActive) return;
+
+    const related = event.relatedTarget instanceof Element
+        ? event.relatedTarget
+        : null;
+    const movedInsideDocument = related &&
+        related.ownerDocument === document &&
+        related.tagName !== "IFRAME" &&
+        related.tagName !== "FRAME";
+    if (movedInsideDocument) return;
+
+    hidePickerOverlay();
 }
 
 /**
@@ -529,27 +625,108 @@ function onPickerKeyDown(event) {
 
     event.preventDefault();
     event.stopPropagation();
-    stopPicker();
+    finishPicker();
 }
 
 /**
- * Включает режим выбора. Повторный вызов из popup игнорируется.
+ * Запоминает остановленную сессию, чтобы поздний startPicker не включил
+ * пикер после выбора в другом фрейме.
+ *
+ * @param {string} sessionId
+ * @returns {void}
  */
-function startPicker() {
-    if (pickerActive) return;
+function rememberStoppedPickerSession(sessionId) {
+    if (!sessionId || stoppedPickerSessions.includes(sessionId)) return;
+    stoppedPickerSessions.push(sessionId);
+    if (stoppedPickerSessions.length > STOPPED_SESSION_LIMIT) {
+        stoppedPickerSessions.shift();
+    }
+}
+
+/**
+ * Проверяет, была ли сессия уже остановлена.
+ *
+ * @param {string} sessionId
+ * @returns {boolean}
+ */
+function isStoppedPickerSession(sessionId) {
+    return stoppedPickerSessions.includes(sessionId);
+}
+
+/**
+ * Спрашивает service worker об активной сессии пикера для вкладки.
+ * Нужен фреймам, загрузившимся после запуска: если сессия уже
+ * остановлена, ответа с sessionId не будет.
+ *
+ * @returns {void}
+ */
+function requestPickerState() {
+    chrome.runtime.sendMessage({ type: MSG_GET_PICKER_STATE })
+        .then((response) => {
+            if (!response || typeof response.sessionId !== "string") return;
+            startPicker(response.sessionId);
+        })
+        .catch((e) => {
+            console.warn("[erridyum_adblocker] picker state request failed:", e);
+        });
+}
+
+/**
+ * Останавливает пикер по команде service worker. Повторная команда
+ * и команда для другой сессии ничего не делают.
+ *
+ * @param {string} sessionId
+ * @returns {void}
+ */
+function onPickerStopMessage(sessionId) {
+    if (!sessionId) {
+        pendingPickerSessionId = null;
+        stopPicker();
+        return;
+    }
+
+    rememberStoppedPickerSession(sessionId);
+    if (pendingPickerSessionId === sessionId) {
+        pendingPickerSessionId = null;
+    }
+    if (pickerActive && pickerSessionId === sessionId) {
+        stopPicker();
+    }
+}
+
+/**
+ * Включает режим выбора для сессии пикера. Повторный запуск той же
+ * активной сессии игнорируется. Если body ещё не готов, запуск
+ * откладывается до DOMContentLoaded.
+ *
+ * @param {string} sessionId - id сессии из сообщения service worker
+ * @returns {void}
+ */
+function startPicker(sessionId) {
+    if (!sessionId || isStoppedPickerSession(sessionId)) return;
+
+    if (pickerActive) {
+        if (pickerSessionId === sessionId) return;
+        stopPicker();
+    }
 
     if (!document.body) {
+        pendingPickerSessionId = sessionId;
         if (!pickerWaitingForBody) {
             pickerWaitingForBody = true;
             document.addEventListener("DOMContentLoaded", () => {
                 pickerWaitingForBody = false;
-                startPicker();
+                const pending = pendingPickerSessionId;
+                pendingPickerSessionId = null;
+                if (pending) startPicker(pending);
             }, { once: true });
         }
         return;
     }
 
+    pendingPickerSessionId = null;
     pickerActive = true;
+    pickerSessionId = sessionId;
     pickerTarget = null;
     previewTarget = null;
     previewSelector = null;
@@ -565,6 +742,7 @@ function startPicker() {
     document.documentElement.style.cursor = "crosshair";
 
     document.addEventListener("mousemove", onPickerMouseMove, true);
+    document.addEventListener("mouseout", onPickerMouseOut, true);
     document.addEventListener("click", onPickerClick, true);
     document.addEventListener("keydown", onPickerKeyDown, true);
     document.addEventListener("scroll", onPickerScroll, { capture: true, passive: true });
@@ -577,8 +755,10 @@ function stopPicker() {
     if (!pickerActive) return;
 
     pickerActive = false;
+    pickerSessionId = null;
 
     document.removeEventListener("mousemove", onPickerMouseMove, true);
+    document.removeEventListener("mouseout", onPickerMouseOut, true);
     document.removeEventListener("click", onPickerClick, true);
     document.removeEventListener("keydown", onPickerKeyDown, true);
     document.removeEventListener("scroll", onPickerScroll, true);
@@ -596,6 +776,27 @@ function stopPicker() {
     pickerTarget = null;
     previewTarget = null;
     previewSelector = null;
+}
+
+/**
+ * Завершает сессию по действию пользователя (выбор элемента или
+ * Escape): выключает пикер локально и сообщает service worker,
+ * чтобы он остановил остальные фреймы.
+ *
+ * @returns {void}
+ */
+function finishPicker() {
+    const sessionId = pickerSessionId;
+    stopPicker();
+    if (!sessionId) return;
+
+    rememberStoppedPickerSession(sessionId);
+    void chrome.runtime.sendMessage({
+        type: MSG_PICKER_STOPPED,
+        sessionId
+    }).catch((e) => {
+        console.warn("[erridyum_adblocker] picker stop report failed:", e);
+    });
 }
 
 // ------------------------------------------------------------
@@ -834,7 +1035,7 @@ async function saveAndHide(element, selector) {
         }
 
         applyRulesStyle(rules.map((rule) => rule.selector));
-        stopPicker();
+        finishPicker();
     } catch (e) {
         console.error("[erridyum_adblocker] save user rule failed:", e);
         denyPicker(element);
@@ -878,18 +1079,41 @@ function initUserRules() {
     });
 
     chrome.runtime.onMessage.addListener((message) => {
-        if (message && message.type === MSG_START_PICKER) {
-            startPicker();
+        if (!message) return;
+
+        if (message.type === MSG_START_PICKER) {
+            const sessionId = typeof message.sessionId === "string"
+                ? message.sessionId
+                : "";
+            startPicker(sessionId);
+        } else if (message.type === MSG_STOP_PICKER) {
+            const sessionId = typeof message.sessionId === "string"
+                ? message.sessionId
+                : "";
+            onPickerStopMessage(sessionId);
+        } else if (message.type === MSG_FRAME_HOVER) {
+            if (!pickerActive) return;
+            if (message.sessionId !== pickerSessionId) return;
+            if (message.frameToken === PICKER_FRAME_TOKEN) return;
+            hidePickerOverlay();
         }
     });
+
+    // Слушатель уже зарегистрирован: если на вкладке пикер активен,
+    // фрейм подхватит сессию. После выбора в другом фрейме сессия
+    // уже очищена, и поздний запуск не оставит пикер включённым.
+    requestPickerState();
 
     window.addEventListener("popstate", onLocationMaybeChanged);
     window.addEventListener("hashchange", onLocationMaybeChanged);
 
-    // pushState/replaceState не шлют событий, поэтому проверяем
-    // hostname недорогим таймером. Правило всё равно привязано
-    // к домену, а не к пути.
-    setInterval(onLocationMaybeChanged, 1000);
+    // pushState/replaceState не шлют событий, поэтому в верхнем
+    // фрейме проверяем hostname недорогим таймером. В iframe hostname
+    // не меняется без перезагрузки документа, а десятки фреймов не
+    // должны плодить секундные таймеры.
+    if (window === window.top) {
+        setInterval(onLocationMaybeChanged, 1000);
+    }
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", () => {

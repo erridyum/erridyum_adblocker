@@ -13,7 +13,7 @@
 - **Сеть.** 27 000 блокирующих правил DNR и 1 034 исключения — режется сам запрос, а не только видимый баннер.
 - **Косметика.** 14 116 общих CSS-селекторов и 29 512 селекторов для 12 510 доменов.
 - **Видео.** Авто-скип рекламы на VK Video и RuTube; на YouTube рекламные вставки вырезаются из ответа плеера до показа, включая переходы по сайту.
-- **Пикер.** Кнопка «Заблокировать элемент» в попапе; правила по домену хранятся локально и управляются на отдельной странице.
+- **Пикер.** Кнопка «Заблокировать элемент» в попапе, в том числе внутри iframe; правила по домену хранятся локально и управляются на отдельной странице.
 - **Языки.** 44 языка интерфейса, выбор языка в настройках попапа.
 - **Приватность.** Данные не собираются, телеметрии нет, списки упакованы в архив.
 
@@ -21,7 +21,7 @@
 
 ## Что это
 
-Расширение блокирует рекламные и трекерные запросы на уровне сети (DNR), скрывает баннеры через CSS, пропускает рекламу в видео и позволяет скрывать выбранные пользователем элементы через пикер. Работает на всех сайтах, с возможностью отключения на отдельных сайтах через белый список.
+Расширение блокирует рекламные и трекерные запросы на уровне сети (DNR), скрывает баннеры через CSS, пропускает рекламу в видео и позволяет скрывать выбранные пользователем элементы через пикер (включая элементы внутри iframe). Работает на всех сайтах, с возможностью отключения на отдельных сайтах через белый список.
 
 ## Требования
 
@@ -90,14 +90,14 @@ THIRD-PARTY-NOTICES.md  — лицензии фильтров и флагов (�
 
 background/              — service worker
   service_worker.js      — оркестратор
-  lib/                   — модули SW: cosmetic-injector, cosmetic-map, message-handler, youtube-ads
+  lib/                   — модули SW: cosmetic-injector, cosmetic-map, message-handler, picker-session, youtube-ads
 
 content/                 — content scripts (не ESM, порядок в manifest.json)
   domain-cosmetic.js     — точка входа
   youtube-page.js        — MAIN-world патч рекламы YouTube (регистрируется динамически)
   cosmetic.css           — генерируется
   cosmetic-manual.css    — ручные правила
-  lib/                   — state, inject-css, spa, ad-markers, observer, auto-skip, picker
+  lib/                   — state, inject-css, spa, element-guards, ad-markers, observer, auto-skip, picker
 
 popup/                   — popup (ESM)
   popup.html, popup.css, popup.js
@@ -149,7 +149,7 @@ tools/                   — Node.js: конвертер, сборка, икон
 - Не поддерживаются модификаторы `$redirect`, `$redirect-rule`, `$rewrite`, `$denyallow`, `$csp`, `$removeparam`, `$replace`, `$header`, `$method`, `$to`, `$from`, `$important`, `$badfilter`, `$match-case`, `$inline-script`, `$inline-font`, `$generichide`, `$elemhide`, `$genericblock`. Правила с ними отбрасываются целиком.
 - Regexp-правила `/regexp/$mods` и regexp-исключения `@@/regexp/$mods` — 1025 штук отсеиваются.
 - Правила вида `||example.com/path` (без `^`, без `$`) теряются.
-- Обычные content scripts не выполняются в iframe (`all_frames` не указан): косметика там работает через `insertCSS`. Исключение — MAIN-патч YouTube: он регистрируется с `allFrames: true`.
+- Основные content scripts (text-hiding, observer, авто-скип, domain-косметика) не выполняются в iframe (`all_frames` не указан): косметика там работает через `insertCSS` с `frameIds`. В iframe работает отдельный frame-слой пикера и пользовательских правил (`content/lib/element-guards.js` + `content/lib/picker.js`, `all_frames: true`). Исключение — MAIN-патч YouTube: он регистрируется с `allFrames: true`.
 - Закрытый shadow root (`mode: "closed"`) content script не видит: элементы внутри не обнаруживаются.
 - Расширение не работает на `file://`, `ftp://` и внутренних страницах браузера.
 
